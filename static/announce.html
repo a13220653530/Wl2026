@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1e5eff">
+<title>汽车公告查询 · 工信部数据</title>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#fff; --primary:#1e5eff; --primary-d:#1746c4;
+    --border:#dce1ea; --text:#1c2434; --muted:#6b7688; --danger:#dc2626;
+    --ok:#16a34a; --shadow:0 2px 12px rgba(20,40,90,.06);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;}
+  body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;
+    padding-bottom:env(safe-area-inset-bottom);}
+  .topbar{background:linear-gradient(100deg,#1e5eff,#3b82f6);color:#fff;
+    padding:12px 16px;display:flex;align-items:center;gap:10px;
+    position:sticky;top:0;z-index:20;
+    box-shadow:0 2px 10px rgba(20,60,160,.18);}
+  .topbar .back{background:rgba(255,255,255,.18);border:none;color:#fff;
+    width:32px;height:32px;border-radius:8px;font-size:17px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .topbar h1{margin:0;font-size:16px;font-weight:600;flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .topbar .badge{background:rgba(255,255,255,.2);padding:3px 9px;border-radius:12px;
+    font-size:11px;white-space:nowrap;flex-shrink:0;}
+  .wrap{max-width:980px;margin:0 auto;padding:14px;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:14px;box-shadow:var(--shadow);margin-bottom:12px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+  .f{flex:1 1 220px;min-width:0;}
+  .f label{display:block;margin-bottom:5px;color:#4b5563;font-size:12px;font-weight:500;}
+  input[type=text],select{width:100%;padding:11px 12px;border:1px solid var(--border);
+    border-radius:9px;font-size:15px;font-family:inherit;background:#fff;color:var(--text);}
+  input[type=text]:focus,select:focus{outline:none;border-color:var(--primary);
+    box-shadow:0 0 0 3px rgba(30,94,255,.12);}
+  select{flex:0 0 106px;width:106px;}
+  .btn{padding:11px 18px;border:none;border-radius:9px;cursor:pointer;
+    background:var(--primary);color:#fff;font-size:14px;font-weight:500;white-space:nowrap;}
+  .btn:active{background:var(--primary-d);}
+  .btn:disabled{opacity:.55;cursor:not-allowed;}
+  .btn.sec{background:#eef1f6;color:var(--text);}
+  .btn.sm{padding:7px 11px;font-size:12.5px;border-radius:7px;}
+  .btn.link{background:transparent;color:var(--primary);padding:6px 2px;font-size:13px;}
+  .meta{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  .meta a{color:var(--primary);text-decoration:none;}
+  .hit{background:#fff;border:1px solid var(--border);border-radius:11px;
+    padding:13px 14px;margin-top:10px;box-shadow:0 1px 4px rgba(20,40,90,.04);}
+  .hit .h{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    flex-wrap:wrap;margin-bottom:9px;}
+  .hit .h strong{font-size:15.5px;letter-spacing:.2px;}
+  .hit .h .sub{color:var(--muted);font-weight:400;font-size:13px;margin-left:6px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));
+    gap:5px 14px;font-size:12.5px;}
+  .grid span{line-height:1.65;color:var(--text);min-width:0;overflow-wrap:anywhere;}
+  .grid span b{color:var(--muted);font-weight:500;margin-right:5px;}
+  .tip{font-size:12px;color:var(--muted);line-height:1.75;margin-top:8px;}
+  .empty{background:#fff;border:1px dashed var(--border);border-radius:11px;
+    padding:14px;font-size:13px;color:var(--muted);line-height:1.9;}
+  .empty b{color:var(--text);}
+  .empty a{color:var(--primary);text-decoration:none;}
+  .pager{display:flex;align-items:center;justify-content:center;gap:12px;
+    margin:14px 0 4px;flex-wrap:wrap;}
+  .pager .hint{font-size:12px;color:var(--muted);}
+  .warn{background:#fff8e6;border:1px solid #ffe08a;color:#8a6d1f;
+    border-radius:9px;padding:10px 12px;font-size:12.5px;line-height:1.7;margin-bottom:12px;}
+  .foot{text-align:center;color:var(--muted);font-size:11.5px;padding:14px 0 26px;}
+  .foot b{color:var(--primary);}
+  .skeleton{height:64px;border-radius:11px;margin-top:10px;
+    background:linear-gradient(90deg,#f2f4f8 25%,#e9ecf3 37%,#f2f4f8 63%);
+    background-size:400% 100%;animation:sk 1.2s ease-in-out infinite;}
+  @keyframes sk{0%{background-position:100% 50%}100%{background-position:0 50%}}
+  @media (max-width:520px){
+    .wrap{padding:10px;}
+    .card{padding:12px;border-radius:11px;}
+    .f{flex:1 1 100%;}
+    select{flex:1 1 100%;width:100%;}
+    .row .btn{flex:1 1 100%;}
+    .grid{grid-template-columns:1fr 1fr;font-size:12px;}
+    .grid span b{display:block;margin-right:0;}
+    .hit .h .btn{width:100%;margin-top:2px;}
+    .topbar h1{font-size:15px;}
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <button class="back" type="button" onclick="goBack()" aria-label="返回">←</button>
+  <h1>汽车公告查询</h1>
+  <span class="badge">工信部公开数据</span>
+</div>
+
+<div class="wrap">
+  <div class="warn" id="warnBox" style="display:none;"></div>
+
+  <div class="card">
+    <div class="row">
+      <div class="f">
+        <label>车辆型号 / 品牌 / 生产企业</label>
+        <input type="text" id="q" placeholder="如 SGM7151LAA1、朗逸、上汽大众"
+               autocomplete="off" autocapitalize="characters" enterkeyhint="search">
+      </div>
+      <select id="kind" aria-label="能源类型">
+        <option value="1">传统能源</option>
+        <option value="2">新能源</option>
+      </select>
+      <button class="btn" id="searchBtn" type="button" onclick="doSearch(1)">查询</button>
+    </div>
+    <div class="tip">
+      行驶证型号比公告库细时（如 SGM7151LAA1），系统自动逐级缩短前缀匹配；
+      查到的<b>最大净功率</b>可直接回填录单表单，回填后仍需人工核对。
+    </div>
+  </div>
+
+  <div class="card" style="padding:12px 14px;">
+    <div class="meta">
+      <span id="metaText">等待查询</span>
+      <a id="officialLink" href="https://yhgscx.miit.gov.cn/fuel-consumption-web/mainPage"
+         target="_blank" rel="noopener">打开工信部原站 ↗</a>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <div class="foot">数据来源：工业和信息化部「中国汽车能源消耗量查询」 · 开发者：<b>刘子才</b></div>
+</div>
+
+<script>
+const TOKEN_KEY='vc_token';
+const PENDING_KEY='vc_pending_announce';
+const PAGE_SIZE=window.innerWidth<640?10:20;
+let STATE={page:1,pages:1,total:0,keyword:'',kind:'1',items:[],mode:''};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function token(){try{return localStorage.getItem(TOKEN_KEY)||'';}catch(e){return '';}}
+function sharecode(){
+  try{return new URLSearchParams(location.search).get('sharecode')||'';}catch(e){return '';}
+}
+function withShare(url){
+  const sc=sharecode();
+  if(!sc)return url;
+  return url+(url.indexOf('?')>=0?'&':'?')+'sharecode='+encodeURIComponent(sc);
+}
+function isEmbed(){
+  try{return new URLSearchParams(location.search).get('embed')==='1';}catch(e){return false;}
+}
+function goBack(){
+  if(isEmbed()){
+    try{parent.closeAnnounceLayer();return;}catch(e){}
+  }
+  // 有来源窗口就关掉，否则回到主系统（带上分享码，公网仍可访问）
+  try{
+    if(window.opener&&!window.opener.closed){window.close();return;}
+  }catch(e){}
+  location.href=withShare('/');
+}
+
+async function api(path){
+  const t=token();
+  const headers={'Content-Type':'application/json'};
+  if(t){headers['Authorization']='Bearer '+t;headers['X-Auth-Token']=t;}
+  // 公网发布网关按 sharecode 鉴权，每个请求都要带上，否则会返回「链接不完整」。
+  let full=path;
+  const sc=sharecode();
+  if(sc)full+=(path.indexOf('?')>=0?'&':'?')+'sharecode='+encodeURIComponent(sc);
+  const res=await fetch(full,{headers});
+  if(res.status===401)throw new Error('登录已失效，请回到录入系统重新登录');
+  if(res.status===403)throw new Error('访问链接已失效，请从录入系统的「全屏查询」重新进入');
+  let data=null;
+  try{data=await res.json();}catch(e){data=null;}
+  if(!res.ok)throw new Error((data&&(data.detail||data.message))||('请求失败（'+res.status+'）'));
+  return data;
+}
+
+function skeleton(n){
+  let s='';
+  for(let i=0;i<n;i++)s+='<div class="skeleton"></div>';
+  return s;
+}
+
+async function doSearch(page){
+  const q=($('q').value||'').trim();
+  if(!q){$('q').focus();return;}
+  const box=$('result');
+  const btn=$('searchBtn');
+  btn.disabled=true;
+  box.innerHTML=skeleton(3);
+  $('metaText').textContent='正在调阅工信部公告…';
+  STATE={page:page||1,pages:1,total:0,keyword:q,kind:$('kind').value,items:[],mode:''};
+  try{
+    const r=await api('/api/announce/online?q='+encodeURIComponent(q)
+      +'&kind='+$('kind').value+'&page='+(page||1)+'&size='+PAGE_SIZE);
+    if(r.ok&&(r.items||[]).length){
+      STATE.items=r.items;STATE.page=r.page||1;STATE.pages=r.pages||1;
+      STATE.total=r.total||r.items.length;STATE.mode='online';
+      renderOnline(r);
+    }else{
+      renderEmpty(q,r.reason||'');
+    }
+  }catch(e){
+    renderError(e.message,q);
+  }finally{btn.disabled=false;}
+}
+
+function renderOnline(r){
+  const rows=(r.items||[]).map(function(m){
+    const idx=STATE.items.indexOf(m);
+    const kv=[
+      ['生产企业',m.enterprise],['车辆种类',m.vehicle_type],['排量(ml)',m.displacement],
+      ['最大净功率(kW)',m.rated_power],['变速器',m.transmission],
+      ['油耗(L/100km)',m.fuel_consumption],['启用日期',m.public_time],['备案号',m.record_no]
+    ].filter(x=>x[1]).map(x=>'<span><b>'+x[0]+'</b>'+esc(x[1])+'</span>').join('');
+    return '<div class="hit"><div class="h"><div><strong>'+esc(m.vehicle_number||'-')+'</strong>'+
+      (m.usual_name?'<span class="sub">'+esc(m.usual_name)+'</span>':'')+'</div>'+
+      '<button class="btn sm" type="button" onclick="fillForm('+idx+')">填入录单表单</button></div>'+
+      '<div class="grid">'+kv+'</div>'+
+      (m.abandon_time?'<div class="tip" style="color:#b45309;">该公告已于 '+esc(m.abandon_time)+' 作废</div>':'')+
+      '</div>';
+  }).join('');
+  $('result').innerHTML=rows+pager();
+  $('metaText').textContent='共 '+r.total+' 条 · 匹配'+
+    (r.matched_by==='vehicleNumber'?'车辆型号':(r.matched_by==='usualName'?'通用名称':'生产企业'))+
+    (r.matched_keyword&&r.matched_keyword!==r.keyword?'（自动匹配「'+r.matched_keyword+'」）':'')+
+    (r.cached?' · 缓存':'');
+}
+
+function pager(){
+  const s=STATE;
+  if(s.pages<=1)return '';
+  return '<div class="pager">'+
+    '<button class="btn sec sm" type="button" '+(s.page<=1?'disabled':'')+' onclick="doSearch('+(s.page-1)+')">上一页</button>'+
+    '<span class="hint">第 '+s.page+' / '+s.pages+' 页</span>'+
+    '<button class="btn sec sm" type="button" '+(s.page>=s.pages?'disabled':'')+' onclick="doSearch('+(s.page+1)+')">下一页</button>'+
+    '</div>';
+}
+
+function renderEmpty(q,reason){
+  $('metaText').textContent='未查询到记录';
+  $('result').innerHTML='<div class="empty"><b>没有查到「'+esc(q)+'」的公告记录。</b><br>'+
+    (reason?'原因：'+esc(reason)+'<br>':'')+
+    '可以试试：只输入型号前缀（如 SGM7151）、去掉「牌」字后的品牌名、或切换上方能源类型。<br>'+
+    '也可<a href="'+esc($('officialLink').href)+'" target="_blank" rel="noopener">到工信部原站</a>核对。</div>';
+}
+
+function renderError(message,q){
+  $('metaText').textContent='查询失败';
+  $('result').innerHTML='<div class="empty"><b>公告查询暂时不可用。</b><br>'+
+    '原因：'+esc(message)+'<br>'+
+    '这不影响录单，可先手工填写；稍后重试或'+
+    '<a href="'+esc($('officialLink').href)+'" target="_blank" rel="noopener">打开工信部原站</a>查询。</div>';
+}
+
+// 回填：优先交给打开本页的录单窗口；没有来源窗口时暂存，回到录单页自动带出
+function fillForm(i){
+  const m=STATE.items[i];
+  if(!m)return;
+  let done=false;
+  try{
+    if(window.opener&&!window.opener.closed&&typeof window.opener.applyAnnounceFromChild==='function'){
+      window.opener.applyAnnounceFromChild(m);
+      window.opener.focus();
+      done=true;
+    }
+  }catch(e){done=false;}
+  if(!done){
+    try{
+      if(window.parent&&window.parent!==window&&typeof window.parent.applyAnnounceFromChild==='function'){
+        window.parent.applyAnnounceFromChild(m);done=true;
+      }
+    }catch(e){}
+  }
+  if(!done){
+    try{localStorage.setItem(PENDING_KEY,JSON.stringify(m));}catch(e){}
+    toast('已暂存，回到录单页会自动填入');
+    return;
+  }
+  toast('已填入录单表单，请核对功率');
+  if(isEmbed()){
+    setTimeout(function(){try{parent.closeAnnounceLayer();}catch(e){}},420);
+  }else{
+    setTimeout(function(){try{window.close();}catch(e){}},260);
+  }
+}
+
+function toast(text){
+  const d=document.createElement('div');
+  d.textContent=text;
+  d.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);'+
+    'background:rgba(17,24,39,.92);color:#fff;padding:10px 16px;border-radius:9px;'+
+    'font-size:13px;z-index:99;max-width:88%;text-align:center;';
+  document.body.appendChild(d);
+  setTimeout(function(){d.style.opacity='0';d.style.transition='opacity .3s';},1800);
+  setTimeout(function(){d.remove();},2200);
+}
+
+function initFromUrl(){
+  let q='',kind='1',auto=false;
+  try{
+    const sp=new URLSearchParams(location.search);
+    q=sp.get('q')||'';
+    kind=sp.get('kind')==='2'?'2':'1';
+    auto=sp.get('auto')!=='0';
+  }catch(e){}
+  if(isEmbed()){
+    // 内嵌在录单页时，外层已有标题与关闭按钮，隐藏本页顶栏省出屏幕空间
+    const bar=document.querySelector('.topbar');
+    if(bar)bar.style.display='none';
+    document.querySelector('.wrap').style.paddingTop='12px';
+  }
+  if(q){$('q').value=q;$('kind').value=kind;}
+  if(!token()){
+    $('warnBox').style.display='block';
+    $('warnBox').textContent='未检测到登录状态。请回到录入系统登录后再用本页查询。';
+    $('metaText').textContent='未登录，无法查询';
+    $('result').innerHTML='<div class="empty"><b>需要先登录。</b><br>'+
+      '本页与录入系统共用登录状态；请从系统里的「全屏查询」进入，或先登录后再打开本页。</div>';
+    $('q').addEventListener('keydown',function(e){
+      if(e.key==='Enter'){e.preventDefault();doSearch(1);}
+    });
+    return;
+  }
+  if(q&&auto)doSearch(1);
+  $('q').addEventListener('keydown',function(e){
+    if(e.key==='Enter'){e.preventDefault();doSearch(1);}
+  });
+}
+
+initFromUrl();
+</script>
+</body>
+</html>

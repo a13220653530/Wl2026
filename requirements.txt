@@ -1,0 +1,14 @@
+fastapi>=0.100.0
+uvicorn>=0.20.0
+pydantic>=2.0.0
+requests>=2.28.0
+tencentcloud-sdk-python>=3.1.199
+beautifulsoup4>=4.12.0
+
+# 导出功能（均为纯 Python 包，Windows / macOS / Linux 通用）
+openpyxl>=3.1.0
+python-docx>=1.1.0
+reportlab>=4.0.0
+
+# PDF 高质量排版（可选）。若系统缺少 GTK/Pango 依赖，程序会自动改用 reportlab 生成 PDF。
+weasyprint>=60.0

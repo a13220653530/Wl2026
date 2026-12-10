@@ -1,0 +1,3394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>车辆信息协作录入系统</title>
+<style>
+  :root{
+    --bg:#eef1f6; --card:#fff; --primary:#1e5eff; --primary-d:#1746c4;
+    --border:#dce1ea; --text:#1c2434; --muted:#6b7688; --danger:#dc2626;
+    --ok:#16a34a; --shadow:0 2px 12px rgba(20,40,90,.06);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:14px;}
+  .topbar{background:linear-gradient(100deg,#1e5eff,#3b82f6);color:#fff;padding:14px 26px;display:flex;justify-content:space-between;align-items:center;}
+  .topbar h1{margin:0;font-size:19px;font-weight:600;}
+  .topbar .user{font-size:13px;display:flex;align-items:center;gap:14px;}
+  .topbar .user .tag{background:rgba(255,255,255,.2);padding:3px 10px;border-radius:12px;}
+  .topbar button{background:rgba(255,255,255,.18);border:none;color:#fff;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px;}
+  .wrap{max-width:1240px;margin:0 auto;padding:18px;}
+  .msg{padding:10px 14px;border-radius:7px;margin-bottom:14px;display:none;font-size:13px;}
+  .msg.show{display:block;}
+  .msg.ok{background:#dcfce7;color:#14532d;}
+  .msg.err{background:#fee2e2;color:#991b1b;}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap;}
+  .tab{padding:8px 16px;border:1px solid var(--border);background:#fff;color:var(--muted);border-radius:7px;cursor:pointer;font-size:13px;}
+  .tab.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow);}
+  .card h2{margin:0 0 16px;font-size:16px;display:flex;align-items:center;gap:8px;}
+  .card h2::before{content:"";width:4px;height:16px;background:var(--primary);border-radius:2px;}
+  .sec:not(.btn){font-size:13px;color:var(--primary);font-weight:600;margin:20px 0 12px;padding-bottom:6px;border-bottom:1px dashed var(--border);}
+  .sec:not(.btn):first-child{margin-top:0;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px 18px;}
+  .f label{display:block;margin-bottom:5px;color:#4b5563;font-size:12px;font-weight:500;}
+  .f input[type=text],.f input[type=date],.f input[type=tel],.f input[type=number],.f input[type=password],.f select{
+    width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;background:#fff;}
+  .f input:focus,.f select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,94,255,.1);}
+  .radio-row{display:flex;gap:16px;padding-top:24px;flex-wrap:wrap;}
+  .radio-row label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px;}
+  .checkbox-row{display:flex;gap:12px;flex-wrap:wrap;padding-top:22px;}
+  .checkbox-row label{display:flex;align-items:center;gap:4px;cursor:pointer;font-size:12px;}
+  .hidden{display:none!important;}
+  /* iOS Safari 对 display:none 的 file input 有时不响应程序化点击，
+     改用「不可见但仍在布局中」的写法，保证拍照/相册按钮一定能唤起系统选择器 */
+  .file-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;opacity:0;pointer-events:none;}
+  .btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;background:var(--primary);color:#fff;font-size:13px;white-space:nowrap;flex-shrink:0;}
+  .btn:hover{background:var(--primary-d);}
+  .btn.sec{background:#eef1f6;color:var(--text);}
+  .btn.danger{background:var(--danger);}
+  .btn.sm{padding:4px 9px;font-size:12px;}
+  .actions{margin-top:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  .scroll-tip{display:none;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{padding:8px 9px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;}
+  th{background:#f3f5f9;position:sticky;top:0;font-weight:600;color:#4b5563;}
+  table th:last-child,table td:last-child{position:sticky;right:0;background:#fff;
+    box-shadow:-6px 0 10px -6px rgba(15,30,60,.16);}
+  table th:last-child{background:#f3f5f9;z-index:2;}
+  .badge{padding:2px 7px;border-radius:10px;font-size:11px;}
+  .badge.y{background:#dcfce7;color:var(--ok);}
+  .badge.n{background:#f1f3f6;color:var(--muted);}
+  .login-mask{position:fixed;inset:0;background:linear-gradient(135deg,#1e5eff,#3b82f6);display:flex;align-items:center;justify-content:center;z-index:99;}
+  .login-box{background:#fff;border-radius:14px;padding:34px 38px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+  .login-box h2{margin:0 0 6px;font-size:20px;text-align:center;}
+  .login-box p{margin:0 0 22px;color:var(--muted);font-size:12px;text-align:center;}
+  .login-box input{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:7px;font-size:14px;margin-bottom:14px;}
+  .login-box .btn{width:100%;padding:10px;font-size:14px;}
+  .login-tip{background:#fff8e6;color:#8a6d1f;border:1px solid #ffe08a;border-radius:7px;padding:9px 11px;font-size:12px;margin-bottom:14px;display:none;line-height:1.5;}
+  .pw-inline{display:flex;gap:8px;align-items:center;}
+  .pw-inline input{flex:1;margin-bottom:0;}
+  .foot{text-align:center;color:var(--muted);font-size:12px;padding:18px 0 30px;}
+  .foot b{color:var(--primary);}
+  .hint{color:var(--muted);font-size:11px;margin-top:3px;}
+  .inline{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+  .inline .f{min-width:180px;}
+  .inline .f.grow{flex:1 1 280px;}
+  .inline input[type=file]{width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:7px;background:#fff;font-size:12.5px;}
+  .rank-chip{display:inline-block;background:#eef1f6;border:1px solid var(--border);padding:3px 9px;border-radius:14px;font-size:11px;margin:3px;color:#4b5563;}
+  .rank-chip b{color:var(--primary);}
+  .ocr-card{background:linear-gradient(135deg,#f0f6ff,#f8fbff);border:1px dashed #93b4ff;}
+  .ocr-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;}
+  .ocr-preview{width:120px;height:80px;object-fit:cover;border:1px solid var(--border);border-radius:8px;background:#fff;display:none;}
+  .ocr-tip{font-size:12px;color:var(--muted);line-height:1.6;margin-top:8px;}
+  .review-box{background:#fff8e6;border:1px solid #ffe08a;color:#8a6d1f;border-radius:7px;padding:10px 12px;font-size:12px;line-height:1.7;margin-top:10px;display:none;}
+  .review-box ul{margin:6px 0 0;padding-left:18px;}
+  .ann-card{background:linear-gradient(135deg,#f1faf5,#f8fdfb);border:1px dashed #8fd3b0;}
+  .ann-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;}
+  .ann-actions{display:flex;gap:8px;flex:0 1 auto;}
+  .ann-actions .btn{text-align:center;}
+  .ann-result{display:none;margin-top:10px;}
+  .ann-hit{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-top:10px;}
+  .ann-hit .ann-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;}
+  .ann-hit .ann-head strong{font-size:14px;}
+  .ann-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 16px;font-size:12px;}
+  .ann-grid span{line-height:1.7;color:var(--text);}
+  .ann-grid span b{color:var(--muted);font-weight:500;margin-right:5px;}
+  .ann-empty{background:#fff;border:1px dashed var(--border);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.9;}
+  .ann-meta{font-size:12px;color:var(--muted);margin-bottom:2px;}
+  .ann-sub{color:var(--muted);font-weight:400;font-size:13px;}
+  .ann-pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;flex-wrap:wrap;}
+  .ann-pager .btn[disabled]{opacity:.45;cursor:not-allowed;}
+  .ann-empty a{color:var(--primary);text-decoration:none;}
+  .ann-empty a:hover{text-decoration:underline;}
+  /* ---- 公告图册：出厂设计照片 ---- */
+  .gal-card{background:linear-gradient(135deg,#f3f6ff,#fbfcff);border:1px dashed #9db2f0;}
+  .gal-result{display:none;margin-top:10px;}
+  .gal-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;}
+  .gal-item{background:#fff;border:1px solid var(--border);border-radius:9px;padding:11px 13px;
+    display:flex;flex-direction:column;gap:6px;}
+  .gal-item .g-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+  .gal-item .g-model{font-weight:700;font-size:13.5px;letter-spacing:.2px;}
+  .gal-badge{background:#eef2ff;color:#4338ca;border-radius:5px;font-size:11px;padding:2px 7px;font-weight:600;}
+  .gal-item .g-name{font-size:12.5px;line-height:1.5;color:var(--text);}
+  .gal-item .g-sub{font-size:11.5px;color:var(--muted);line-height:1.6;}
+  .gal-item .btn{align-self:flex-start;margin-top:2px;}
+  .gal-count{font-size:12px;color:var(--muted);margin-bottom:8px;}
+  .gal-note{font-size:11.5px;color:var(--muted);line-height:1.7;margin-top:8px;}
+  .gal-modal{position:fixed;inset:0;z-index:200;background:rgba(10,16,28,.9);display:none;
+    padding:18px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);}
+  .gal-modal.show{display:flex;align-items:center;justify-content:center;}
+  .gal-box{background:#fff;border-radius:12px;width:min(980px,100%);max-height:100%;
+    display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.35);}
+  .gal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:11px 15px;border-bottom:1px solid var(--border);}
+  .gal-head b{font-size:14px;line-height:1.4;min-width:0;}
+  .gal-head .x{border:none;background:#eef1f6;width:32px;height:32px;border-radius:8px;
+    font-size:18px;cursor:pointer;color:#475569;flex:none;}
+  .gal-stage{position:relative;background:#0b1220;min-height:240px;flex:1 1 auto;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;}
+  .gal-stage img{max-width:100%;max-height:52vh;object-fit:contain;display:block;}
+  .gal-stage .nav{position:absolute;top:50%;transform:translateY(-50%);border:none;
+    background:rgba(255,255,255,.86);width:38px;height:56px;border-radius:8px;font-size:24px;
+    line-height:1;cursor:pointer;color:#1e293b;padding:0;}
+  .gal-stage .nav.prev{left:10px;}
+  .gal-stage .nav.next{right:10px;}
+  .gal-stage .nav[disabled]{opacity:.25;cursor:not-allowed;}
+  .gal-count-badge{position:absolute;right:10px;bottom:8px;color:#e2e8f0;font-size:11.5px;
+    background:rgba(0,0,0,.38);padding:2px 8px;border-radius:10px;}
+  .gal-thumbs{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid var(--border);}
+  .gal-thumbs img{width:78px;height:58px;object-fit:cover;border-radius:6px;border:2px solid transparent;
+    cursor:pointer;flex:none;background:#eef1f6;}
+  .gal-thumbs img.on{border-color:var(--primary);}
+  .gal-body{display:flex;min-height:0;flex:1 1 auto;overflow:hidden;}
+  .gal-meta{flex:1 1 56%;overflow:auto;padding:10px 14px;border-right:1px solid var(--border);}
+  .gal-meta table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .gal-meta td{padding:5px 6px;border-bottom:1px solid #f1f5f9;vertical-align:top;line-height:1.6;word-break:break-all;}
+  .gal-meta td:first-child{color:var(--muted);width:42%;word-break:normal;}
+  .gal-side{flex:1 1 44%;padding:10px 14px;overflow:auto;font-size:12px;color:var(--muted);line-height:1.8;}
+  .gal-side .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .gal-side .acts .btn{text-align:center;}
+  .gal-check{background:#f7f9ff;border:1px solid #e3e9ff;border-radius:8px;padding:8px 11px;margin-bottom:8px;}
+  .gal-check b{font-size:12.5px;color:#3730a3;}
+  .gal-check ul{margin:5px 0 0;padding-left:16px;}
+  .gal-check li{line-height:1.7;color:#4b5563;}
+  .filling{outline:2px solid #f59e0b!important;background:#fffbeb!important;}
+  /* ---- 全屏公告查询层（同源 iframe，不依赖弹窗，不会被浏览器拦截） ---- */
+  .ann-layer{position:fixed;inset:0;z-index:120;background:#eef1f6;display:none;
+    flex-direction:column;animation:layerIn .18s ease-out;}
+  .ann-layer.show{display:flex;}
+  .ann-layer iframe{flex:1;width:100%;border:0;background:#eef1f6;}
+  .ann-layer .layer-bar{display:flex;align-items:center;justify-content:space-between;
+    gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--border);
+    font-size:12px;color:var(--muted);}
+  .ann-layer .layer-bar .close{border:none;background:#eef1f6;color:var(--text);
+    padding:6px 14px;border-radius:7px;font-size:13px;cursor:pointer;}
+  @keyframes layerIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  /* ---- 统计看板 ---- */
+  .dash-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;}
+  .dash-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  .dash-actions select,.toolbar input[type=text],.toolbar select,.dash-custom input[type=date]{
+    padding:7px 10px;border:1px solid var(--border);border-radius:7px;font-size:12.5px;
+    background:#fff;font-family:inherit;color:var(--text);}
+  .dash-actions select:focus,.toolbar input:focus,.toolbar select:focus{outline:none;border-color:var(--primary);}
+  .dash-custom{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted);}
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px;margin-top:16px;}
+  .kpi{border:1px solid var(--border);border-radius:10px;padding:13px 15px;background:linear-gradient(160deg,#f7faff,#fff);position:relative;overflow:hidden;}
+  .kpi::after{content:"";position:absolute;right:-20px;top:-20px;width:60px;height:60px;border-radius:50%;background:rgba(30,94,255,.06);}
+  .kpi .k-label{font-size:12px;color:var(--muted);}
+  .kpi .k-value{font-size:23px;font-weight:700;color:#16305c;line-height:1.4;letter-spacing:-.5px;position:relative;z-index:1;}
+  .kpi .k-value small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:3px;}
+  .kpi .k-sub{font-size:11px;color:var(--muted);}
+  .kpi.accent{background:linear-gradient(150deg,#1e5eff,#3b82f6);border-color:transparent;}
+  .kpi.accent .k-label,.kpi.accent .k-sub{color:rgba(255,255,255,.86);}
+  .kpi.accent .k-value{color:#fff;}
+  .kpi.accent .k-value small{color:rgba(255,255,255,.8);}
+  .kpi.accent::after{background:rgba(255,255,255,.13);}
+  .chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+  .chart-box{border:1px solid var(--border);border-radius:10px;padding:12px 12px 6px;background:#fff;min-width:0;}
+  .chart-box.wide{grid-column:1/-1;}
+  .chart-title{font-size:12.5px;font-weight:600;color:#334155;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .chart-title span{font-weight:400;color:var(--muted);font-size:11px;}
+  .chart-box svg{display:block;width:100%;height:auto;animation:fadeUp .35s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:none;}}
+  .chart-empty{height:150px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;}
+  .insight-list{display:flex;flex-direction:column;gap:8px;}
+  .insight{display:flex;gap:10px;padding:10px 12px;border-radius:8px;background:#f7f9fd;border-left:3px solid var(--primary);font-size:12.5px;line-height:1.7;}
+  .insight .i-title{font-weight:600;color:#1e3a8a;margin-right:6px;}
+  .insight.good{border-left-color:var(--ok);background:#f5fdf8;}
+  .insight.good .i-title{color:#15803d;}
+  .insight.warn{border-left-color:#d97706;background:#fffbf2;}
+  .insight.warn .i-title{color:#b45309;}
+  .insight.bad{border-left-color:var(--danger);background:#fff7f7;}
+  .insight.bad .i-title{color:#b91c1c;}
+  .quality-head{display:flex;align-items:center;gap:16px;margin-bottom:12px;flex-wrap:wrap;}
+  .score-ring{width:64px;height:64px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;color:#16305c;background:conic-gradient(var(--ring) var(--p),#eef1f6 0);position:relative;flex:none;}
+  .score-ring::before{content:"";position:absolute;inset:6px;background:#fff;border-radius:50%;}
+  .score-ring span{position:relative;z-index:1;}
+  .q-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;}
+  .q-item{border:1px solid #fde68a;background:#fffbeb;border-radius:8px;padding:9px 11px;font-size:12px;color:#92400e;line-height:1.65;}
+  .q-item b{color:#b45309;}
+  .q-ok{color:var(--ok);font-size:12.5px;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 12px;border-radius:8px;}
+  .export-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(196px,1fr));gap:10px;margin-top:12px;}
+  .exp-btn{display:flex;align-items:center;gap:11px;border:1px solid var(--border);background:#fff;border-radius:9px;padding:12px 14px;cursor:pointer;text-align:left;font-family:inherit;transition:border-color .15s,box-shadow .15s,transform .15s;}
+  .exp-btn:hover{border-color:var(--primary);box-shadow:0 5px 16px rgba(30,94,255,.12);transform:translateY(-1px);}
+  .exp-btn:active{transform:none;}
+  .exp-btn .ico{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;flex:none;letter-spacing:.3px;}
+  .exp-btn .t{font-size:13px;font-weight:600;color:var(--text);}
+  .exp-btn .d{font-size:11px;color:var(--muted);margin-top:2px;}
+  .ico.xlsx{background:#16a34a;} .ico.docx{background:#2563eb;} .ico.pdf{background:#dc2626;}
+  .ico.csv{background:#0891b2;} .ico.json{background:#7c3aed;} .ico.report{background:#f59e0b;}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+  .toolbar input[type=text]{flex:1 1 250px;min-width:0;}
+  .pager{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);}
+  .pager button{padding:4px 10px;border:1px solid var(--border);background:#fff;border-radius:6px;cursor:pointer;font-size:12px;color:var(--text);font-family:inherit;}
+  .pager button[disabled]{opacity:.4;cursor:not-allowed;}
+  .pager button.cur{background:var(--primary);border-color:var(--primary);color:#fff;}
+  .toast{position:fixed;right:20px;bottom:22px;background:#16305c;color:#fff;padding:10px 16px;border-radius:8px;font-size:12.5px;box-shadow:0 10px 30px rgba(0,0,0,.2);opacity:0;transform:translateY(8px);transition:.25s;z-index:120;pointer-events:none;}
+  .toast.show{opacity:1;transform:none;}
+  @media(max-width:640px){
+    .wrap{padding:12px;}
+    .topbar{padding:10px 14px;gap:10px;align-items:flex-start;}
+    .topbar h1{font-size:15px;line-height:1.35;flex:1;min-width:0;}
+    .topbar .user{font-size:12px;gap:7px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;}
+    .topbar .user #userName,.topbar .user .tag{white-space:nowrap;}
+    .topbar .user .tag{padding:2px 8px;}
+    /* 管理表单在窄屏改为竖排，避免输入框与按钮挤压 */
+    .inline{flex-direction:column;align-items:stretch;}
+    .inline .f{min-width:0;}
+    .inline .btn{width:100%;}
+    /* 表格：操作列固定在右侧，滑动查看数据时按钮始终可点 */
+    th,td{padding:7px;font-size:11.5px;}
+    table th:last-child,table td:last-child{position:sticky;right:0;background:#fff;
+      box-shadow:-6px 0 10px -6px rgba(15,30,60,.18);}
+    table th:last-child{background:#f3f5f9;}
+    .scroll-tip{display:block;font-size:11px;color:var(--muted);padding:6px 2px 0;text-align:center;}
+    .chart-grid{grid-template-columns:1fr;}
+    .chart-box.wide{grid-column:auto;}
+    .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+    .kpi{padding:11px 12px;}
+    .kpi .k-value{font-size:20px;}
+    .dash-actions{width:100%;}
+    .dash-actions select{flex:1 1 45%;}
+    .dash-actions .btn{flex:1 1 auto;}
+    .toolbar input[type=text]{flex:1 1 100%;}
+    .toolbar select,.toolbar .btn{flex:1 1 auto;}
+    .pager{justify-content:center;}
+    .export-grid{grid-template-columns:1fr;}
+    /* 手机端操作列改为竖排小按钮，避免过宽遮挡数据 */
+    table td:last-child{padding:4px 3px;}
+    table td:last-child .btn.sm{display:block;width:100%;margin:2px 0;padding:3px 1px;
+      font-size:9.5px;line-height:1.4;border-radius:4px;}
+    .quality-head{gap:12px;}
+    /* 公告查询：主按钮与三个次要按钮在两行内排满，避免最后一个按钮孤零零换行 */
+    .ann-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+      gap:8px;flex:1 1 100%;}
+    .ann-actions .btn{width:100%;padding:8px 4px;font-size:12.5px;}
+    #annSearchBtn{flex:1 1 46%;}
+    /* 公告图册：手机端单列、整页滚动查看 */
+    .gal-list{grid-template-columns:1fr;}
+    .gal-modal{padding:0;overflow-y:auto;}
+    .gal-modal.show{display:block;}
+    .gal-box{border-radius:0;height:auto;min-height:100%;max-height:none;width:100%;overflow:visible;}
+    .gal-head{position:sticky;top:0;z-index:3;background:#fff;}
+    .gal-stage{min-height:200px;}
+    .gal-stage img{max-height:46vh;}
+    .gal-body{display:block;overflow:visible;}
+    .gal-meta{max-height:none;overflow:visible;border-right:none;border-bottom:1px solid var(--border);}
+    .gal-side{max-height:none;overflow:visible;}
+    .gal-thumbs img{width:64px;height:48px;}
+  }
+  .role-tag{background:#eef2ff !important;color:#4338ca !important;}
+  /* ---- v6.4：吸顶公告查询栏 ---- */
+  .quickbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.97);
+    border:1px solid var(--border);border-radius:10px;padding:11px 13px;margin-bottom:14px;
+    box-shadow:0 4px 16px rgba(20,40,90,.08);}
+  .quickbar .qb-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .quickbar .qb-tag{font-size:12px;color:var(--primary);font-weight:700;white-space:nowrap;
+    background:#eef4ff;border-radius:6px;padding:6px 9px;}
+  .quickbar input{flex:1 1 260px;min-width:0;padding:9px 12px;border:1px solid var(--border);
+    border-radius:7px;font-size:14px;font-family:inherit;}
+  .quickbar input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(30,94,255,.1);}
+  .qb-tip{margin-top:7px;font-size:11.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap;align-items:center;}
+  .src-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:0;}
+  .src-dot.ocr{background:#16a34a;}.src-dot.ann{background:#2563eb;}
+  .src-dot.vecc{background:#0d9488;}.src-dot.man{background:#94a3b8;}
+  .f input[data-src="ocr"],.f select[data-src="ocr"],
+  .quickbar input[data-src="ocr"]{background:#f0fdf4;border-color:#86efac;}
+  .f input[data-src="ann"],.f select[data-src="ann"],
+  .quickbar input[data-src="ann"]{background:#eff6ff;border-color:#bfdbfe;}
+  .f input[data-src="vecc"],.f select[data-src="vecc"],
+  .quickbar input[data-src="vecc"]{background:#f0fdfa;border-color:#99f6e4;}
+  /* ---- 出厂参数结果 ---- */
+  .spec-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-top:12px;align-items:start;}
+  .spec-group{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px;background:#fff;}
+  .spec-group h4{margin:0;padding:7px 10px;background:#f5f8ff;font-size:12.5px;color:#1e40af;font-weight:600;}
+  .spec-group table{font-size:12.5px;}
+  .spec-group td{padding:6px 10px;white-space:normal;vertical-align:top;}
+  .spec-group td:first-child{color:var(--muted);width:44%;}
+  .spec-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .spec-photos img{width:100%;height:108px;object-fit:cover;border-radius:7px;border:1px solid var(--border);
+    cursor:zoom-in;background:#f3f5f9;display:block;}
+  .spec-group td.fill-cell{width:56px;text-align:right;padding-left:0;}
+  .mini-fill{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;font-size:11.5px;border-radius:5px;
+    padding:2px 8px;cursor:pointer;font-family:inherit;white-space:nowrap;}
+  .mini-fill:hover{background:#dbeafe;}
+  .af-toggle{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#4b5563;background:#f6f8fb;
+    border:1px solid var(--border);border-radius:7px;padding:5px 9px;cursor:pointer;}
+  .af-toggle input{margin:0;}
+  .ann-spec-box{border:1px solid var(--border);border-radius:9px;padding:9px 12px;margin:0 0 14px;background:#fbfdff;}
+  .ann-spec-box>summary{cursor:pointer;font-size:13px;font-weight:600;color:#33507a;display:flex;
+    align-items:center;gap:8px;list-style:none;}
+  .ann-spec-box>summary::-webkit-details-marker{display:none;}
+  .ann-spec-box>summary::before{content:'▸';font-size:12px;color:#6b7688;}
+  .ann-spec-box[open]>summary::before{content:'▾';}
+  .ann-spec-count{font-weight:400;font-size:12px;color:#6b7688;background:#f1f5f9;border-radius:20px;padding:1px 9px;}
+  @media(max-width:640px){#annSpecBox .grid{grid-template-columns:1fr 1fr;gap:8px;}
+    #annSpecBox .f:nth-child(5){grid-column:1/-1;}}
+  .ann-spec-count.on{color:#1d4ed8;background:#e0ecff;}
+  .spec-fill-actions{display:flex;gap:8px;flex-wrap:wrap;}
+  .spec-fill{margin-top:10px;padding:10px 12px;background:#f0f7ff;border:1px dashed #93b4f7;border-radius:8px;font-size:12.5px;}
+  .spec-fill .chips{margin-top:4px;}
+  .spec-fill .chips span{display:inline-block;background:#fff;border:1px solid #c7d9fb;border-radius:12px;
+    padding:2px 8px;margin:3px 4px 0 0;font-size:11.5px;}
+  .spec-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;}
+  .spec-head .t{font-size:14px;font-weight:600;line-height:1.5;}
+  .spec-head .m{font-size:11.5px;color:var(--muted);margin-top:3px;}
+  .mb{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;line-height:1.8;
+    border:1px solid;white-space:nowrap;vertical-align:middle;}
+  .mb.ok{background:#ecfdf5;color:#047857;border-color:#a7f3d0;}
+  .mb.warn{background:#fff7ed;color:#c2410c;border-color:#fed7aa;}
+  .mb.local{background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe;}
+  .spec-cands{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0 2px;align-items:center;}
+  .spec-cands .lb{font-size:11.5px;color:var(--muted);}
+  .spec-cands button{border:1px solid var(--border);background:#fff;border-radius:6px;padding:3px 8px;
+    font-size:11.5px;cursor:pointer;color:#334155;}
+  .spec-cands button:hover{border-color:#93c5fd;color:var(--primary);}
+  .spec-cands button.on{border-color:var(--primary);background:#eff6ff;color:var(--primary);font-weight:600;}
+  .vin-note{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:9px 11px;
+    font-size:12px;line-height:1.8;margin-top:8px;}
+  .vin-note b{color:#1e3a8a;}
+  .fb-typing{height:15px;font-size:11.5px;color:#64748b;padding:0 4px;}
+  .ann-lib{margin-top:12px;border:1px solid var(--border);border-radius:8px;background:#fff;}
+  .ann-lib summary{cursor:pointer;padding:9px 12px;font-size:12.5px;font-weight:600;color:#1e3a8a;
+    list-style:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .ann-lib summary::-webkit-details-marker{display:none;}
+  .ann-lib summary::before{content:'▸';display:inline-block;transition:.15s;color:#64748b;}
+  .ann-lib[open] summary::before{transform:rotate(90deg);}
+  .ann-lib-body{padding:0 12px 12px;font-size:12.5px;line-height:1.8;}
+  .ann-lib-body table{font-size:12px;}
+  .ann-lib-body .sec-title{font-weight:600;color:#334155;margin:10px 0 5px;font-size:12px;}
+  .ann-lib-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center;}
+  .ann-lib-actions input[type=file]{display:none;}
+  .ann-lib-stat{display:flex;gap:14px;flex-wrap:wrap;background:#f8fafc;border-radius:7px;padding:8px 10px;font-size:12px;}
+  .ann-lib-stat b{color:#1d4ed8;font-size:14px;}
+
+  .vecc-ok{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.7;}
+  .vecc-fail{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px;font-size:12.5px;line-height:1.7;}
+  /* ---- 意见专栏 ---- */
+  .fb-hero{background:linear-gradient(135deg,#f3f7ff,#fff);}
+  .fb-slogan{font-size:15px;color:#1e3a8a;font-weight:600;margin:2px 0 14px;line-height:1.65;}
+  .fb-contact{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px;}
+  .fb-contact .item{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--border);
+    border-radius:8px;padding:7px 10px;font-size:12.5px;}
+  .fb-contact .item b{font-weight:600;color:#1e3a8a;word-break:break-all;}
+  .fb-contact .item button{border:none;background:#eef4ff;color:var(--primary);border-radius:5px;
+    padding:3px 7px;font-size:11px;cursor:pointer;}
+  .fb-layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start;}
+  .fb-list{max-height:540px;overflow:auto;}
+  .fb-item{padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer;background:#fff;}
+  .fb-item.active{border-color:var(--primary);background:#f5f8ff;}
+  .fb-item .t{font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:6px;align-items:center;}
+  .fb-item .s{font-size:11.5px;color:var(--muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .fb-item .meta{font-size:11px;color:#94a3b8;margin-top:4px;display:flex;justify-content:space-between;gap:6px;}
+  .fb-badge{background:#ef4444;color:#fff;border-radius:9px;font-size:10px;padding:0 5px;margin-left:4px;line-height:16px;}
+  .fb-msgs{height:400px;overflow-y:auto;padding:12px;background:#f8fafc;border-radius:8px;}
+  .fb-msg{max-width:78%;margin-bottom:10px;padding:8px 11px;border-radius:10px;background:#fff;
+    border:1px solid var(--border);font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word;}
+  .fb-msg .who{font-size:11px;color:var(--muted);margin-bottom:3px;}
+  .fb-msg.mine{margin-left:auto;background:#e8f0ff;border-color:#c7d9fb;}
+  .fb-msg .ts{font-size:10px;color:#94a3b8;margin-top:3px;}
+  .fb-composer{display:flex;gap:8px;margin-top:10px;align-items:flex-end;}
+  .fb-composer textarea{flex:1;min-height:44px;max-height:130px;padding:8px 10px;border:1px solid var(--border);
+    border-radius:7px;font-family:inherit;font-size:13px;resize:vertical;}
+  .fb-empty{color:var(--muted);font-size:12.5px;padding:26px 10px;text-align:center;line-height:1.8;}
+  .fb-modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:none;align-items:center;
+    justify-content:center;z-index:110;padding:16px;}
+  .fb-modal.show{display:flex;}
+  .fb-modal-box{background:#fff;border-radius:12px;width:520px;max-width:100%;max-height:88vh;overflow:auto;
+    padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);}
+  .fb-modal-box h3{margin:0 0 6px;font-size:16px;}
+  .fb-modal-box label{display:block;font-size:12px;color:#4b5563;margin:12px 0 5px;font-weight:500;}
+  .fb-modal-box input,.fb-modal-box select,.fb-modal-box textarea{width:100%;padding:8px 10px;
+    border:1px solid var(--border);border-radius:7px;font-family:inherit;font-size:13px;}
+  .fb-modal-box textarea{min-height:120px;resize:vertical;}
+  .fb-modal-box .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  @media(max-width:520px){.fb-modal-box .row{grid-template-columns:1fr;}}
+  @media(max-width:820px){
+    .fb-layout{grid-template-columns:1fr;}
+    .fb-msgs{height:52vh;}
+    .fb-list{max-height:none;}
+    .spec-wrap{grid-template-columns:1fr;}
+    .spec-photos img{height:96px;}
+    .quickbar{padding:9px 10px;}
+    .quickbar input{flex:1 1 100%;order:2;}
+    .quickbar .qb-tag{order:1;}
+    .quickbar #quickBtn{order:3;flex:1 1 46%;}
+    .quickbar #quickSpecBtn{order:4;flex:1 1 46%;}
+  }
+</style>
+</head>
+<body>
+
+<div id="loginMask" class="login-mask">
+  <div class="login-box">
+    <h2>车辆信息协作录入系统</h2>
+    <p>凭姓名与密码登录 · 开发者：刘子才</p>
+    <div id="firstTip" class="login-tip">首次以管理员身份登录时，请在密码框输入你想设置的密码，系统将自动完成初始化。</div>
+    <input type="text" id="loginName" placeholder="输入姓名" autocomplete="username">
+    <input type="password" id="loginPwd" placeholder="输入密码" autocomplete="current-password">
+    <button class="btn" onclick="doLogin()">登录</button>
+    <div id="loginMsg" class="msg" style="margin-top:12px;"></div>
+  </div>
+</div>
+
+<div id="app" class="hidden">
+  <div class="topbar">
+    <h1>车辆信息协作录入系统</h1>
+    <div class="user">
+      <span id="userName"></span>
+      <span class="tag role-tag" id="userRole"></span>
+      <span class="tag" id="userStation"></span>
+      <button onclick="doLogout()">退出</button>
+    </div>
+  </div>
+  <div class="wrap">
+    <div id="msg" class="msg"></div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-panel="list">数据列表</button>
+      <button class="tab mgr-only" data-panel="stats">统计看板</button>
+      <button class="tab" data-panel="form">新增录入</button>
+      <button class="tab" data-panel="feedback">意见专栏<span class="fb-badge hidden" id="fbBadge">0</span></button>
+      <button class="tab mgr-only" data-panel="admin">管理后台</button>
+    </div>
+
+    <!-- 数据列表 -->
+    <div id="panel-list" class="panel active">
+      <div class="card">
+        <h2>车辆数据（<span id="recordCount">0</span> 条）</h2>
+        <div class="toolbar">
+          <input type="text" id="listSearch" placeholder="搜索号牌 / VIN / 所有人 / 车型 / 发动机号" oninput="onSearchInput()">
+          <select id="listStation" class="admin-only" onchange="loadVehicles(1)">
+            <option value="">全部检测站</option>
+          </select>
+          <select id="listSize" onchange="onSizeChange()">
+            <option value="20">每页 20 条</option>
+            <option value="50">每页 50 条</option>
+            <option value="100">每页 100 条</option>
+          </select>
+          <button class="btn sec sm" onclick="loadVehicles()">刷新</button>
+          <button class="btn sm mgr-only" onclick="downloadExport('xlsx')">导出 Excel</button>
+          <button class="btn sec sm admin-only" onclick="pushSync()">同步到仓库</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>填表时间</th><th>号牌号码</th><th>车辆类型</th><th>所有人</th>
+              <th>出厂日期</th><th>乘员人数</th><th>排放标准</th>
+              <th>额定功率(kW)</th><th>额定转速(r/min)</th><th>行驶里程(km)</th>
+              <th>驱动形式</th><th>驻车形式</th><th>独立悬架(前/后)</th>
+              <th>手动挡</th><th>空悬/轴位</th><th>尾板(kg)</th>
+              <th>介绍人</th><th>电话</th><th>录入人</th><th>操作</th>
+            </tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="scroll-tip">← 左右滑动查看完整信息，右侧操作按钮固定可点 →</div>
+        <div class="pager" id="pager"></div>
+      </div>
+    </div>
+
+    <!-- 统计看板 -->
+    <div id="panel-stats" class="panel">
+      <div class="card">
+        <div class="dash-head">
+          <div>
+            <h2 style="margin-bottom:4px;">数据看板</h2>
+            <p class="hint" id="dashSub" style="margin:0;">自动汇总 · 自动计算 · 自动分析</p>
+          </div>
+          <div class="dash-actions">
+            <select id="dashRange" onchange="onDashRange()">
+              <option value="all">全部数据</option>
+              <option value="month">本月</option>
+              <option value="30">近 30 天</option>
+              <option value="year">今年</option>
+              <option value="custom">自定义区间</option>
+            </select>
+            <select id="dashStation" class="admin-only" onchange="loadDashboard()">
+              <option value="">全部检测站</option>
+            </select>
+            <button class="btn sec sm" onclick="loadDashboard()">刷新</button>
+          </div>
+        </div>
+        <div class="dash-custom hidden" id="dashCustom">
+          <span>从</span><input type="date" id="dashStart">
+          <span>至</span><input type="date" id="dashEnd">
+          <button class="btn sm" onclick="loadDashboard()">应用区间</button>
+        </div>
+        <div class="kpi-grid" id="kpiGrid"></div>
+      </div>
+
+      <div class="card">
+        <h2>可视化图表</h2>
+        <div class="chart-grid">
+          <div class="chart-box wide">
+            <div class="chart-title">月度录入趋势 <span>单位：辆</span></div>
+            <div id="chartTrend"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">车型分布 Top 8 <span>单位：辆</span></div>
+            <div id="chartType"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">使用性质分布 <span>占比</span></div>
+            <div id="chartUse"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">额定功率分布 <span>单位：kW</span></div>
+            <div id="chartPower"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">行驶里程分布 <span>单位：km</span></div>
+            <div id="chartMileage"></div>
+          </div>
+          <div class="chart-box" id="stationChartBox">
+            <div class="chart-title">检测站录入量 <span>单位：辆</span></div>
+            <div id="chartStation"></div>
+          </div>
+          <div class="chart-box">
+            <div class="chart-title">驱动形式分布 <span>占比</span></div>
+            <div id="chartDrive"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>自动分析结论</h2>
+        <p class="hint" style="margin-top:-6px;">系统按当前筛选范围实时计算，结论随数据变化自动更新。</p>
+        <div class="insight-list" id="insightList"></div>
+      </div>
+
+      <div class="card">
+        <h2>数据质量</h2>
+        <p class="hint" style="margin-top:-6px;">按号牌、车型、VIN、品牌型号、所有人、功率、里程、出厂日期八项关键字段评分。</p>
+        <div id="qualityBox"></div>
+      </div>
+
+      <div class="card">
+        <h2>一键导出与自动生成</h2>
+        <p class="hint" style="margin-top:-6px;">导出当前筛选范围内的全部数据。Excel、Word、PDF 均采用标准格式，WPS、Microsoft Office、Adobe Reader 可直接打开。</p>
+        <div class="export-grid">
+          <button class="exp-btn" onclick="downloadExport('xlsx')">
+            <span class="ico xlsx">XLSX</span>
+            <span><span class="t">Excel 工作簿</span><span class="d">明细 + 汇总 + 自动分析，三个工作表</span></span>
+          </button>
+          <button class="exp-btn" onclick="downloadExport('docx')">
+            <span class="ico docx">DOCX</span>
+            <span><span class="t">Word 统计报告</span><span class="d">含图表、分布表、分析结论与明细</span></span>
+          </button>
+          <button class="exp-btn" onclick="downloadExport('pdf')">
+            <span class="ico pdf">PDF</span>
+            <span><span class="t">PDF 统计报告</span><span class="d">A4 排版，可直接打印或存档</span></span>
+          </button>
+          <button class="exp-btn" onclick="downloadExport('csv')">
+            <span class="ico csv">CSV</span>
+            <span><span class="t">CSV 明细数据</span><span class="d">带 BOM，Excel 双击不乱码</span></span>
+          </button>
+          <button class="exp-btn" onclick="downloadExport('json')">
+            <span class="ico json">JSON</span>
+            <span><span class="t">JSON 数据包</span><span class="d">含汇总与分析，便于对接其他系统</span></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 录入表单 -->
+    <div id="panel-form" class="panel">
+      <!-- 吸顶查询栏：进页面第一眼就能看到，输入型号直接查公告出厂参数与照片 -->
+      <div class="quickbar" id="quickbar">
+        <div class="qb-row">
+          <span class="qb-tag">公告查询</span>
+          <input type="text" id="quickQuery" autocomplete="off"
+                 placeholder="输入公告型号 / 品牌 / 生产企业，如 SQR6490CHEVT292"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();quickSearch();}">
+          <button type="button" class="btn" id="quickBtn" onclick="quickSearch()">查出厂参数</button>
+          <button type="button" class="btn sec" id="quickSpecBtn" onclick="useFormModel()">用表单型号</button>
+        </div>
+        <div class="qb-tip">
+          <span>填写优先级：<i class="src-dot ocr"></i>行驶证识别 &gt; <i class="src-dot ann"></i>公告带入 &gt; <i class="src-dot man"></i>手动填写</span>
+          <span><i class="src-dot vecc"></i>随车清单（同一字段比公告更精确）</span>
+          <span>公告带入只补空白项，不会覆盖识别结果</span>
+        </div>
+      </div>
+      <div class="card">
+        <h2 id="formTitle">新增车辆信息</h2>
+        <form id="vForm">
+          <input type="hidden" id="editId">
+          <!-- 拍照识别 -->
+          <div class="card ocr-card" id="ocrCard">
+            <h2>行驶证拍照自动填写</h2>
+            <div class="ocr-row">
+              <!-- 拍照与相册分成两个 input：带 capture 的只能调相机，
+                   不带 capture 的才会弹出「拍照 / 相册」选择。
+                   之前两个按钮共用一个 capture input，导致相册永远打不开。 -->
+              <input type="file" id="ocrCamera" accept="image/*" capture="environment"
+                     onchange="onOcrPicked(event)" class="file-hidden">
+              <input type="file" id="ocrAlbum" accept="image/*"
+                     onchange="onOcrPicked(event)" class="file-hidden">
+              <button type="button" class="btn" id="ocrShootBtn" onclick="openCamera()">拍照识别</button>
+              <button type="button" class="btn sec" id="ocrAlbumBtn" onclick="openAlbum()">从相册选择</button>
+              <img id="ocrPreview" class="ocr-preview" alt="行驶证预览">
+              <button type="button" class="btn sec" id="ocrRecogBtn" style="display:none;" onclick="runOCR()">识别并填写</button>
+              <span id="ocrStatusText" class="hint"></span>
+            </div>
+            <div class="ocr-tip">
+              拍摄行驶证<strong>主页（正面）</strong>，系统自动识别号牌号码、车辆类型、所有人、品牌型号、VIN、发动机号、注册日期、使用性质并填入下方表单。
+              识别准确率约 96%，<strong>并非 100%</strong>，填写后请人工核对。出厂日期、乘员人数、额定功率、额定转速、行驶里程、驱动形式、驻车形式、悬架、手动挡、空气悬架、尾板等参数不在识别范围内，需人工填写。
+            </div>
+            <div class="review-box" id="ocrReview"></div>
+          </div>
+          <!-- 公告查询：出厂参数 + 公告照片（一次查询全部带出） -->
+          <div class="card ann-card" id="annCard">
+            <h2>公告查询 · 出厂参数与照片<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">工信部公告公开数据</span></h2>
+            <div class="ann-row">
+              <div class="f" style="flex:1;min-width:190px;">
+                <label>公告型号 / 品牌 / 生产企业</label>
+                <input type="text" id="annQuery" placeholder="如 SGM7151、SQR6490CHEVT292、朗逸" autocomplete="off"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();searchSpec();}">
+              </div>
+              <div class="f" style="min-width:118px;">
+                <label>能源类型（能耗明细用）</label>
+                <select id="annKind">
+                  <option value="1">传统能源</option>
+                  <option value="2">新能源</option>
+                </select>
+              </div>
+              <button type="button" class="btn" id="annSearchBtn" onclick="searchSpec()">查出厂参数</button>
+              <div class="ann-actions">
+                <button type="button" class="btn sec" onclick="lookupAnnounce()">能耗公告明细</button>
+                <button type="button" class="btn sec" onclick="openAnnounceLayer()">全屏查询</button>
+                <button type="button" class="btn sec" onclick="openOfficialSite()">工信部原站</button>
+              </div>
+            </div>
+            <div class="ocr-tip">
+              一次查出<b>公告参数表</b>与<b>左/右部、后部、选装照片</b>；点「一键填入表单」会按
+              <b>行驶证识别 &gt; 公告 &gt; 手动</b> 的优先级补入品牌型号、额定功率、额定转速、乘员人数、排放标准，
+              <b>不会覆盖</b>已识别或已手填的内容。查不到时明确提示，不编造参数。
+            </div>
+            <div id="specResult" class="spec-result"></div>
+            <!-- 本站公告库：查过的、补录的、批量导入的都沉淀在这里，越用越全 -->
+            <details class="ann-lib" id="annLibBox" ontoggle="if(this.open)loadAnnLib()">
+              <summary>本站公告库<span id="annLibStat" class="hint" style="font-weight:400">加载中…</span></summary>
+              <div id="annLibBody" class="ann-lib-body"><div class="hint">正在读取…</div></div>
+            </details>
+            <div id="annResult" class="ann-result"></div>
+          </div>
+
+          <!-- 环保随车清单：发动机号后六位自动带出 -->
+          <div class="card vecc-card" id="veccCard">
+            <h2>环保随车清单<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">生态环境部公开查询</span></h2>
+            <div class="ann-row">
+              <div class="f" style="flex:1;min-width:210px;">
+                <label>车辆识别代号（VIN）</label>
+                <input type="text" id="veccVin" maxlength="17" autocomplete="off" placeholder="17 位，自动取表单 VIN">
+              </div>
+              <div class="f" style="flex:1;min-width:170px;">
+                <label>发动机号码</label>
+                <input type="text" id="veccEngine" autocomplete="off" placeholder="自动取表单发动机号">
+              </div>
+              <button type="button" class="btn" id="veccBtn" onclick="queryVecc(false)">查询随车清单</button>
+              <button type="button" class="btn sec" onclick="fillVeccFromForm()">用表单数据</button>
+            </div>
+            <div class="ocr-tip">
+              官方页面要手工输入<b>发动机号后 6 位</b>和验证码；本系统自动截取后 6 位并直接查询，
+              <b>不用手打、不用输验证码</b>。查到后自动带出排放阶段，可一键填入表单。
+            </div>
+            <div id="veccResult" class="vecc-result"></div>
+          </div>
+
+          <!-- 公告图册：按批次查看历史公告（默认收起，避免干扰主流程） -->
+          <details class="card gal-card" id="galCard">
+            <summary style="cursor:pointer;font-weight:600;font-size:14px;">公告图册 · 按批次查看历史公告<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">同一型号的多个批次</span></summary>
+            <div class="ann-row" style="margin-top:12px;">
+              <div class="f" style="flex:1;min-width:190px;">
+                <label>公告型号</label>
+                <input type="text" id="galQuery" placeholder="如 SQR6490CHEVT292" autocomplete="off"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();searchGallery();}">
+              </div>
+              <button type="button" class="btn" id="galSearchBtn" onclick="searchGallery()">查询图册</button>
+              <button type="button" class="btn sec" onclick="syncGalleryQuery(true)">用表单型号</button>
+            </div>
+            <div class="ocr-tip">
+              用于核对同一型号在不同公告批次中的外观与选装差异；只覆盖<b>现行有效公告车型</b>。
+            </div>
+            <div id="galResult" class="gal-result"></div>
+          </details>
+          <div class="sec">行驶证信息</div>
+          <div class="grid">
+            <div class="f"><label>号牌号码</label><input type="text" name="plate_number"></div>
+            <div class="f"><label>车辆类型（按常用排序）</label><select name="vehicle_type" id="typeSelect"></select></div>
+            <datalist id="emissionList">
+              <option value="国四"></option><option value="国五"></option>
+              <option value="国六"></option><option value="国六a"></option><option value="国六b"></option>
+              <option value="国Ⅳ"></option><option value="国Ⅴ"></option><option value="国Ⅵ"></option>
+            </datalist>
+            <div class="f"><label>所有人</label><input type="text" name="owner"></div>
+            <div class="f"><label>品牌型号</label><input type="text" name="brand_model"></div>
+            <div class="f"><label>车辆识别代号（VIN）</label><input type="text" name="vin"></div>
+            <div class="f"><label>发动机号码</label><input type="text" name="engine_number"></div>
+            <div class="f"><label>额定功率（kW）</label><input type="number" name="rated_power" step="0.01" min="0" placeholder="如 118"></div>
+            <div class="f"><label>额定转速（r/min）</label><input type="number" name="rated_speed" step="1" min="0" placeholder="如 2600"></div>
+            <div class="f"><label>行驶里程（km）</label><input type="number" name="mileage_km" step="1" min="0" placeholder="如 86000"></div>
+            <div class="f"><label>出厂日期</label><input type="date" name="manufacture_date"></div>
+            <div class="f"><label>注册日期</label><input type="date" name="registration_date"></div>
+            <div class="f"><label>乘员人数（含驾驶人）</label><input type="number" name="passenger_count" min="0" step="1" placeholder="如 5"></div>
+            <div class="f"><label>排放标准</label><input type="text" name="emission_standard" list="emissionList" placeholder="如 国六 / 国Ⅵ"></div>
+            <div class="f"><label>使用性质</label>
+              <select name="use_nature">
+                <option value="">请选择</option><option>非营运</option><option>营运</option>
+                <option>营运转非</option><option>非转营</option><option>出租客运</option>
+                <option>网约客运</option><option>公交客运</option><option>旅游客运</option>
+                <option>货运</option><option>危化品运输</option><option>教练</option>
+                <option>学习</option><option>消防</option><option>救护</option><option>工程抢险</option>
+              </select>
+            </div>
+          </div>
+
+          <details class="ann-spec-box" id="annSpecBox">
+            <summary>公告出厂参数<span class="ann-spec-count" id="annSpecCount">尚未带入</span></summary>
+            <div class="grid" style="margin-top:10px;">
+              <div class="f"><label>外廓尺寸（mm）</label><input type="text" name="overall_size" placeholder="如 4870×1930×1710"></div>
+              <div class="f"><label>轴距（mm）</label><input type="number" name="wheelbase" step="1" min="0" placeholder="如 2920"></div>
+              <div class="f"><label>整备质量（kg）</label><input type="number" name="curb_weight" step="0.1" min="0" placeholder="如 1360"></div>
+              <div class="f"><label>总质量（kg）</label><input type="number" name="gross_weight" step="0.1" min="0" placeholder="如 1820"></div>
+              <div class="f"><label>轮胎规格</label><input type="text" name="tire_spec" placeholder="如 225/45 R17"></div>
+              <div class="f"><label>最高车速（km/h）</label><input type="number" name="max_speed" step="1" min="0" placeholder="如 200"></div>
+              <div class="f"><label>排量（ml）</label><input type="number" name="displacement" step="1" min="0" placeholder="如 1395"></div>
+              <div class="f"><label>发动机型号</label><input type="text" name="engine_model" placeholder="如 DJL（区别于发动机号码）"></div>
+              <div class="f"><label>燃料种类</label><input type="text" name="fuel_type" placeholder="如 汽油 / 插电式混合动力"></div>
+              <div class="f"><label>公告批次</label><input type="text" name="ann_batch" placeholder="如 410"></div>
+              <div class="f"><label>前轮距（mm）</label><input type="number" name="track_front" step="1" min="0" placeholder="如 1640"></div>
+              <div class="f"><label>后轮距（mm）</label><input type="number" name="track_rear" step="1" min="0" placeholder="如 1649"></div>
+              <div class="f"><label>总轴数</label><input type="number" name="axle_count" step="1" min="0" placeholder="如 2"></div>
+              <div class="f"><label>轮胎数</label><input type="number" name="tire_count" step="1" min="0" placeholder="如 4"></div>
+              <div class="f"><label>转向形式</label><input type="text" name="steering_type" placeholder="如 方向盘"></div>
+              <div class="f"><label>前悬/后悬（mm）</label><input type="text" name="overhang" placeholder="如 930/1020"></div>
+              <div class="f"><label>接近角/离去角</label><input type="text" name="approach_departure" placeholder="如 20/22"></div>
+              <div class="f"><label>钢板弹簧片数</label><input type="text" name="leaf_spring" placeholder="如 -/- 或 3/5"></div>
+            </div>
+            <div class="hint" style="margin-top:8px;line-height:1.7;">
+              以上参数来自工信部公告，用于核对出厂状态；查询公告后会自动带入空白项，浅蓝色为公告值，可随时手改。
+            </div>
+          </details>
+
+          <div class="sec">底盘与传动参数</div>
+          <div class="grid">
+            <div class="f"><label>驱动形式</label>
+              <select name="drive_type">
+                <option value="">请选择</option><option>前置前驱</option><option>前置后驱</option>
+                <option>中置后驱</option><option>后置后驱</option><option>适时四驱</option>
+                <option>全时四驱</option><option>分时四驱</option>
+              </select>
+            </div>
+            <div class="f"><label>驻车形式</label>
+              <select name="parking_type">
+                <option value="">请选择</option><option>机械手刹</option><option>电子驻车</option>
+                <option>踏板式驻车</option><option>怀挡驻车</option>
+              </select>
+            </div>
+            <div class="f"><label>前悬架是否独立</label>
+              <select name="front_independent_suspension"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div class="f"><label>后悬架是否独立</label>
+              <select name="rear_independent_suspension"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div class="f"><label>是否手动挡</label>
+              <select name="manual_transmission"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div class="f"><label>是否空气悬架</label>
+              <select name="air_suspension" id="airSel" onchange="toggleAir()"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div class="f hidden" id="airAxlesBox" style="grid-column:1/-1;">
+              <label>空气悬架轴位（可多选）</label>
+              <div class="checkbox-row" id="airAxles">
+                <label><input type="checkbox" value="1"> 1轴</label>
+                <label><input type="checkbox" value="2"> 2轴</label>
+                <label><input type="checkbox" value="3"> 3轴</label>
+                <label><input type="checkbox" value="4"> 4轴</label>
+                <label><input type="checkbox" value="12"> 12轴</label>
+                <label><input type="checkbox" value="123"> 123轴</label>
+                <label><input type="checkbox" value="23"> 23轴</label>
+              </div>
+            </div>
+            <div class="f"><label>是否加装尾板</label>
+              <select name="has_tail_lift" id="tailSel" onchange="toggleTail()"><option value="0">否</option><option value="1">是</option></select>
+            </div>
+            <div class="f hidden" id="tailMassBox">
+              <label>尾板质量（千克）</label><input type="number" name="tail_lift_mass_kg" step="0.01" min="0">
+            </div>
+          </div>
+
+          <div class="sec">联系与署名</div>
+          <div class="grid">
+            <div class="f"><label>介绍人</label><input type="text" name="introducer"></div>
+            <div class="f"><label>电话号码</label><input type="tel" name="phone"></div>
+            <div class="f"><label>填表时间（北京时间，自动生成）</label>
+              <input type="text" id="createdAt" disabled style="background:#f3f5f9;color:#6b7688;">
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn" id="submitBtn">提交录入</button>
+            <button type="button" class="btn sec" onclick="resetForm()">清空</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- 管理后台（站长及以上） -->
+    <div id="panel-admin" class="panel mgr-only">
+      <div class="card admin-only">
+        <h2>检测站管理<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">超级管理员</span></h2>
+        <div class="inline" style="margin-bottom:14px;">
+          <div class="f"><label>检测站名称</label><input type="text" id="newStation" placeholder="输入名称"></div>
+          <button class="btn" onclick="addStation()">添加检测站</button>
+        </div>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>检测站名称</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="stationBody"></tbody>
+        </table></div>
+        <div class="scroll-tip">← 左右滑动查看完整信息 →</div>
+      </div>
+      <div class="card">
+        <h2 id="personCardTitle">检测站人员与权限</h2>
+        <div class="inline" style="margin-bottom:14px;">
+          <div class="f"><label>姓名</label><input type="text" id="newPerson" placeholder="输入姓名"></div>
+          <div class="f"><label>登录密码</label><input type="password" id="newPersonPwd" placeholder="至少 4 位"></div>
+          <div class="f"><label>角色</label>
+            <select id="newPersonRole">
+              <option value="staff">录入员（录入与查看）</option>
+              <option value="station_admin">检测站管理员（本站全部权限）</option>
+            </select>
+          </div>
+          <div class="f admin-only"><label>所属检测站</label><select id="personStation"></select></div>
+          <button class="btn" onclick="addPerson()">添加人员</button>
+          <button class="btn sec admin-only" onclick="bootstrapAdmins()">一键初始化各站站长</button>
+        </div>
+        <p class="hint" id="personTip">姓名与密码登录，一次登录长期有效。检测站管理员可管理本站人员、查看本站看板、导出本站数据；录入员只能录入与查看本站数据。所有角色均无法查看其他检测站。</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>ID</th><th>姓名</th><th>角色</th><th>所属检测站</th><th>密码</th><th>操作</th></tr></thead>
+          <tbody id="personBody"></tbody>
+        </table></div>
+        <div class="scroll-tip">← 左右滑动查看完整信息 →</div>
+      </div>
+      <div class="card">
+        <h2>车辆类型使用频率</h2>
+        <p class="hint">录入时下拉框按此频率自动排序，使用次数越多排名越靠前。</p>
+        <div id="rankList"></div>
+      </div>
+      <div class="card admin-only">
+        <h2>GitHub 同步设置<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">超级管理员</span></h2>
+        <div class="grid">
+          <div class="f"><label>仓库所有者</label><input type="text" id="cfgOwner"></div>
+          <div class="f"><label>仓库名称</label><input type="text" id="cfgRepo"></div>
+          <div class="f"><label>分支</label><input type="text" id="cfgBranch"></div>
+          <div class="f"><label>个人访问令牌</label><input type="text" id="cfgToken" placeholder="留空不修改"></div>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="saveConfig()">保存设置</button>
+          <button class="btn sec" onclick="pushSync()">立即推送</button>
+          <button class="btn sec" onclick="pullSync()">从仓库拉取</button>
+        </div>
+        <div class="hint" id="syncStatus" style="margin-top:10px;"></div>
+      </div>
+      <div class="card admin-only">
+        <h2>行驶证 OCR 识别设置（双通道）</h2>
+        <div class="grid">
+          <div class="f"><label>识别通道</label>
+            <select id="cfgOcrProvider">
+              <option value="auto">自动（腾讯优先，额度用尽切百度）</option>
+              <option value="tencent">仅腾讯云</option>
+              <option value="baidu">仅百度智能云</option>
+            </select>
+          </div>
+          <div class="f"><label>腾讯云 SecretId</label><input type="text" id="cfgOcrSid" placeholder="留空不修改"></div>
+          <div class="f"><label>腾讯云 SecretKey</label><input type="text" id="cfgOcrSkey" placeholder="留空不修改"></div>
+          <div class="f"><label>腾讯云地域</label><input type="text" id="cfgOcrRegion" placeholder="ap-guangzhou"></div>
+          <div class="f"><label>百度 API Key</label><input type="text" id="cfgBaiduKey" placeholder="留空不修改"></div>
+          <div class="f"><label>百度 Secret Key</label><input type="text" id="cfgBaiduSkey" placeholder="留空不修改"></div>
+          <div class="f"><label>腾讯每月免费额度（次）</label><input type="number" id="cfgTencentQuota" min="0" step="1" placeholder="1000"></div>
+          <div class="f"><label>百度每月免费额度（次）</label><input type="number" id="cfgBaiduQuota" min="0" step="1" placeholder="2000"></div>
+        </div>
+        <div class="actions">
+          <button class="btn" onclick="saveOcrConfig()">保存 OCR 设置</button>
+          <button class="btn sec" onclick="testBaidu()">测试百度连接</button>
+        </div>
+        <p class="hint" id="ocrCfgStatus" style="margin-top:10px;"></p>
+        <p class="hint">腾讯云需开通「行驶证识别」（VehicleLicenseOCR），每月 1000 次免费；百度智能云需创建「行驶证识别」应用，最高 2000 次/月免费。两家密钥均只保存在服务端，不返回明文。</p>
+      </div>
+      <div class="card admin-only">
+        <h2>本地公告库（离线兜底）</h2>
+        <p class="hint" id="annStats" style="margin-bottom:12px;">加载中…</p>
+        <div class="inline">
+          <div class="f grow"><label>选择 CSV 文件（UTF-8 编码）</label><input type="file" id="annFile" accept=".csv,text/csv"></div>
+          <button class="btn" onclick="importAnnounce()">导入公告数据</button>
+          <button class="btn sec" onclick="downloadAnnTemplate()">下载模板</button>
+          <button class="btn danger" onclick="clearAnnounce()">清空公告库</button>
+        </div>
+        <p class="hint">录入页已接通工信部在线公告，正常联网时无需本地库。本地库仅用于断网或内网环境兜底：管理员导入已核实的 CSV 后，按车辆型号精确匹配。同一型号重复导入以最新一次为准，数据只存本机。</p>
+      </div>
+    </div>
+
+    <!-- 意见专栏：用户与超级管理员刘子才即时沟通 -->
+    <div id="panel-feedback" class="panel">
+      <div class="card fb-hero">
+        <h2>意见专栏</h2>
+        <p class="fb-slogan">您的每个意见和建议，对我们来说都是一笔非常宝贵的财富</p>
+        <div class="fb-contact" id="fbContact"></div>
+        <p class="hint" style="font-size:12px;line-height:1.8;">
+          在这里留言，超级管理员<b>刘子才</b>会直接看到并回复，页面会自动刷新消息，不用反复手动刷新。
+          也可以直接加微信、QQ 或发邮件。涉及具体车辆的数据纠错，请写清号牌或 VIN，便于核对。
+        </p>
+      </div>
+      <div class="fb-layout">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <b style="font-size:13.5px;" id="fbListTitle">我的意见</b>
+            <button type="button" class="btn sm" onclick="openNewThread()">+ 提意见</button>
+          </div>
+          <div class="fb-list" id="fbList"><div class="fb-empty">正在加载…</div></div>
+        </div>
+        <div class="card">
+          <div class="fb-head" id="fbChatHead" style="font-size:13.5px;font-weight:600;margin-bottom:10px;">选择左侧会话查看回复</div>
+          <div class="fb-msgs" id="fbMessages"><div class="fb-empty">还没有打开会话。<br>点「+ 提意见」写下建议，或从左侧选择一条。</div></div>
+          <div class="fb-typing" id="fbTyping"></div>
+          <div class="fb-composer hidden" id="fbComposer">
+            <textarea id="fbInput" placeholder="继续补充…（Enter 发送，Shift+Enter 换行）"
+                      oninput="fbTyping()"
+                      onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();sendFeedback();}"></textarea>
+            <button type="button" class="btn" id="fbSendBtn" onclick="sendFeedback()">发送</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">开发者：<b>刘子才</b> · 车辆信息协作录入系统 · v6.6</div>
+  </div>
+</div>
+
+<!-- 全屏公告查询层 -->
+<div class="ann-layer" id="annLayer" aria-hidden="true">
+  <div class="layer-bar">
+    <span>公告查询 · 填入后自动带回录单表单</span>
+    <button type="button" class="close" onclick="closeAnnounceLayer()">关闭</button>
+  </div>
+  <iframe id="annFrame" title="汽车公告查询" src="about:blank"></iframe>
+</div>
+
+<!-- 公告图册查看层 -->
+<div class="fb-modal" id="fbModal" onclick="if(event.target===this)closeNewThread()">
+  <div class="fb-modal-box">
+    <h3>提意见 / 建议</h3>
+    <p class="hint" style="margin:0 0 6px;">写下您遇到的问题或想法，刘子才会在站内直接回复。</p>
+    <label>主题</label>
+    <input type="text" id="fbNewTitle" maxlength="60" placeholder="一句话概括，如「公告查询希望支持 VIN」">
+    <div class="row">
+      <div><label>分类</label><select id="fbNewCategory"></select></div>
+      <div><label>联系方式（选填）</label><input type="text" id="fbNewContact" maxlength="80" placeholder="微信 / QQ / 邮箱"></div>
+    </div>
+    <label>具体内容</label>
+    <textarea id="fbNewContent" maxlength="2000" placeholder="请写清使用场景、期望效果；数据问题请附号牌或 VIN。"></textarea>
+    <div class="actions" style="margin-top:14px;">
+      <button type="button" class="btn" id="fbNewSubmit" onclick="submitThread()">提交</button>
+      <button type="button" class="btn sec" onclick="closeNewThread()">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="gal-modal" id="galModal" aria-hidden="true" onclick="if(event.target===this)closeGallery()">
+  <div class="gal-box">
+    <div class="gal-head">
+      <b id="galTitle">公告图册</b>
+      <button type="button" class="x" onclick="closeGallery()" aria-label="关闭">×</button>
+    </div>
+    <div class="gal-stage" id="galStage">
+      <button type="button" class="nav prev" id="galPrev" onclick="galStep(-1)" aria-label="上一张">‹</button>
+      <img id="galBig" alt="公告照片" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">
+      <button type="button" class="nav next" id="galNext" onclick="galStep(1)" aria-label="下一张">›</button>
+      <span class="gal-count-badge" id="galCount"></span>
+    </div>
+    <div class="gal-thumbs" id="galThumbs"></div>
+    <div class="gal-body">
+      <div class="gal-meta" id="galMeta"></div>
+      <div class="gal-side">
+        <div class="gal-check">
+          <b>核对要点</b>
+          <ul>
+            <li>左/右部：车身线条、轮辋样式、轮胎规格</li>
+            <li>后部：尾灯、尾标、排气、拖钩</li>
+            <li>选装：包围、尾翼、行李架、天窗、灯具</li>
+            <li>实车与公告照片明显不符，可能涉及改装</li>
+          </ul>
+        </div>
+        <div id="galNote"></div>
+        <div class="acts">
+          <a class="btn sec" id="galSave" download>保存当前照片</a>
+          <a class="btn sec" id="galOrigin" target="_blank" rel="noopener">公告原页</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// 车辆类型依据 GA 802—2019《道路交通管理 机动车类型》的规格术语与结构术语组合，
+// 含载客汽车、载货汽车、专项作业车、挂车、摩托车五大类，共 80 种。
+const TYPES = [
+// 载客汽车—轿车/客车
+"大型轿车","中型轿车","小型轿车","微型轿车",
+"大型普通客车","中型普通客车","小型普通客车","微型普通客车",
+"大型越野客车","中型越野客车","小型越野客车","微型越野客车",
+"大型双层客车","中型双层客车","大型卧铺客车","中型卧铺客车","大型铰接客车",
+"大型面包车","中型面包车","小型面包车","微型面包车",
+"大型旅居车","中型旅居车","小型旅居车",
+"大型专用客车","中型专用客车","小型专用客车",
+"大型专用校车","中型专用校车","小型专用校车",
+"无轨电车",
+// 载货汽车
+"重型货车","中型货车","轻型货车","微型货车",
+"重型栏板货车","中型栏板货车","轻型栏板货车","微型栏板货车",
+"重型厢式货车","中型厢式货车","轻型厢式货车","微型厢式货车",
+"重型仓栅式货车","中型仓栅式货车","轻型仓栅式货车",
+"重型封闭式货车","中型封闭式货车","轻型封闭式货车",
+"重型罐式货车","中型罐式货车","轻型罐式货车",
+"重型平板货车","中型平板货车","轻型平板货车",
+"重型集装箱车","中型集装箱车","重型车辆运输车","重型特殊结构货车","中型特殊结构货车",
+"重型自卸货车","中型自卸货车","轻型自卸货车","重型多用途货车","轻型多用途货车",
+"重型专门用途货车","轻型专门用途货车","半挂牵引车","全挂牵引车",
+// 专项作业车
+"重型专项作业车","中型专项作业车","轻型专项作业车","微型专项作业车",
+// 挂车
+"重型栏板半挂车","中型栏板半挂车","轻型栏板半挂车",
+"重型厢式半挂车","中型厢式半挂车","轻型厢式半挂车",
+"重型仓栅式半挂车","中型仓栅式半挂车","轻型仓栅式半挂车",
+"重型自卸半挂车","中型自卸半挂车","重型低平板半挂车",
+"重型集装箱半挂车","重型车辆运输半挂车","重型罐式半挂车","重型专门用途半挂车",
+"重型栏板全挂车","中型栏板全挂车","重型厢式全挂车","重型仓栅式全挂车","重型自卸全挂车",
+"中置轴挂车",
+// 摩托车
+"普通二轮摩托车","轻便二轮摩托车","正三轮载客摩托车","正三轮载货摩托车","侧三轮摩托车",
+// 新能源
+"小型新能源轿车","中型新能源轿车","大型新能源客车","中型新能源客车","新能源货车"
+];
+
+const BOOL_FIELDS = ["front_independent_suspension","rear_independent_suspension","manual_transmission","air_suspension","has_tail_lift"];
+const TEXT_FIELDS = ["plate_number","vehicle_type","owner","brand_model","vin","engine_number","overall_size","wheelbase","curb_weight","gross_weight","tire_spec","max_speed","displacement","engine_model","fuel_type","ann_batch","track_front","track_rear","axle_count","tire_count","steering_type","overhang","approach_departure","leaf_spring","rated_power","rated_speed","mileage_km","manufacture_date","registration_date","passenger_count","emission_standard","use_nature","drive_type","parking_type","air_suspension_axles","tail_lift_mass_kg","introducer","phone"];
+let TOKEN = "", ME = null, RANKING = {};
+const LIST = {q:'',page:1,size:20,total:0,pages:1};
+let SEARCH_TIMER = null;
+
+function msg(t,ok){const e=document.getElementById('msg');e.textContent=t;e.className='msg show '+(ok?'ok':'err');setTimeout(()=>e.className='msg',3500);}
+function loginMsg(t){const e=document.getElementById('loginMsg');e.textContent=t;e.className='msg show err';}
+// 公网分享链接靠 sharecode 鉴权。iframe 环境中第三方 cookie 常被拦截，
+// 因此显式从当前页面 URL 提取 sharecode 并附加到每个 API 请求，避免写操作被网关拦截。
+function getShareCode(){
+  const m=location.search.match(/[?&]sharecode=([^&]+)/);
+  return m?decodeURIComponent(m[1]):'';
+}
+async function api(path,opts={}){
+  opts.headers=opts.headers||{};
+  if(TOKEN){
+    opts.headers['Authorization']='Bearer '+TOKEN;
+    // 公网发布网关会用平台令牌覆盖 Authorization，导致登录后立即 401。
+    // 额外发送自定义头，由服务端中间件还原为 Authorization。
+    opts.headers['X-Auth-Token']=TOKEN;
+  }
+  if(opts.body&&typeof opts.body!=='string'){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(opts.body);}
+  const sc=getShareCode();
+  if(sc){path+=(path.includes('?')?'&':'?')+'sharecode='+encodeURIComponent(sc);}
+  const res=await fetch(path,opts);
+  const ct=res.headers.get('content-type')||'';
+  const data=ct.includes('json')?await res.json().catch(()=>({})):{};
+  if(!res.ok)throw new Error(data.detail||(ct.includes('html')?'访问凭据失效，请从分享链接重新进入':'请求失败'));
+  return data;
+}
+
+function enterApp(r){
+  TOKEN=r.token;ME=r;
+  const perm=r.permissions||{};
+  localStorage.setItem('vc_token',r.token);
+  document.getElementById('loginMask').style.display='none';
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('userName').textContent=r.name;
+  document.getElementById('userStation').textContent=r.station_name||'';
+  document.getElementById('userRole').textContent=r.role_label||'';
+  setTimeout(loadFeedbackMeta,600);
+  // 超管专属
+  if(!perm.manage_stations)document.querySelectorAll('.admin-only').forEach(e=>e.classList.add('hidden'));
+  // 站长及以上
+  if(!perm.manage_staff)document.querySelectorAll('.mgr-only').forEach(e=>e.classList.add('hidden'));
+  const pTitle=document.getElementById('personCardTitle');
+  if(pTitle)pTitle.textContent=perm.manage_stations?'全站人员与权限':'本站人员与权限';
+  const tip=document.getElementById('personTip');
+  if(tip&&!perm.manage_stations)tip.textContent='你是本站管理员：可添加、修改、删除本站人员，可设置其他人为本站管理员；无法查看或操作其他检测站。';
+  loadVehicles();loadRanking();
+  if(perm.manage_stations){loadStations();loadConfig();loadAnnStats();}
+  if(perm.manage_staff)loadPersons();
+  consumePendingAnnounce();
+}
+
+// 在独立公告窗口点「填入」但主窗口已关闭/被拦截时，数据会暂存在这里
+function consumePendingAnnounce(){
+  let raw='';
+  try{raw=localStorage.getItem('vc_pending_announce')||'';}catch(e){return;}
+  if(!raw)return;
+  try{localStorage.removeItem('vc_pending_announce');}catch(e){}
+  let m=null;
+  try{m=JSON.parse(raw);}catch(e){return;}
+  if(!m||!m.vehicle_number)return;
+  const n=fillCommon(m);
+  if(n)msg('已带入上一张公告（'+m.vehicle_number+'）的 '+n+' 项参数，请核对',true);
+}
+async function doLogin(){
+  const name=document.getElementById('loginName').value.trim();
+  const pwd=document.getElementById('loginPwd').value;
+  if(!name||!pwd){loginMsg('请输入姓名和密码');return;}
+  try{
+    const r=await api('/api/login',{method:'POST',body:{name,password:pwd}});
+    enterApp(r);
+  }catch(e){loginMsg(e.message);}
+}
+async function doLogout(){
+  try{await api('/api/logout',{method:'POST'});}catch(e){}
+  localStorage.removeItem('vc_token');TOKEN='';ME=null;location.reload();
+}
+async function autoLogin(){
+  const t=localStorage.getItem('vc_token');
+  if(!t)return false;
+  TOKEN=t;
+  try{const r=await api('/api/me');enterApp(r);return true;}
+  catch(e){TOKEN='';localStorage.removeItem('vc_token');return false;}
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  document.getElementById('panel-'+t.dataset.panel).classList.add('active');
+  if(t.dataset.panel==='stats')loadDashboard();
+  if(t.dataset.panel==='feedback')onFeedbackTab();
+}));
+
+function toggleAir(){document.getElementById('airAxlesBox').classList.toggle('hidden',document.getElementById('airSel').value!=='1');}
+function toggleTail(){document.getElementById('tailMassBox').classList.toggle('hidden',document.getElementById('tailSel').value!=='1');}
+
+async function loadRanking(){
+  let r=[];
+  try{
+    r=await api('/api/type-ranking');
+    RANKING={};r.forEach(x=>RANKING[x.vehicle_type]=x.count);
+  }catch(e){}
+  const sorted=[...TYPES].sort((a,b)=>(RANKING[b]||0)-(RANKING[a]||0));
+  const sel=document.getElementById('typeSelect');const cur=sel.value;
+  sel.innerHTML='<option value="">请选择</option>'+sorted.map(t=>`<option value="${t}">${t}${(RANKING[t]||0)>0?' (常用'+(RANKING[t])+')':''}</option>`).join('');
+  if(cur)sel.value=cur;
+  const box=document.getElementById('rankList');
+  box.innerHTML=r.length?r.map(x=>`<span class="rank-chip">${x.vehicle_type} <b>×${x.count}</b></span>`).join(''):'暂无使用记录';
+}
+
+async function loadVehicles(page){
+  if(page)LIST.page=page;
+  try{
+    const params={q:LIST.q,page:LIST.page,size:LIST.size};
+    const st=document.getElementById('listStation');
+    if(ME&&ME.role==='admin'&&st&&st.value)params.station_id=st.value;
+    const r=await api('/api/vehicles?'+qs(params));
+    LIST.total=r.total||0;LIST.pages=r.pages||1;LIST.page=r.page||1;
+    document.getElementById('recordCount').textContent=LIST.total;
+    renderTable(r.items||[]);
+    renderPager();
+  }catch(e){msg('加载失败：'+e.message,false);}
+}
+
+function renderTable(data){
+  const tb=document.getElementById('tableBody');
+  if(!data.length){
+    tb.innerHTML='<tr><td colspan="20" style="text-align:center;padding:28px;color:#6b7688;">没有匹配的数据</td></tr>';
+    return;
+  }
+  const badge=b=>b?'<span class="badge y">是</span>':'<span class="badge n">否</span>';
+  // 一次性拼接再写入，避免逐行 DOM 操作造成卡顿
+  tb.innerHTML=data.map(v=>`<tr>
+      <td>${escapeHtml(v.created_at||'-')}</td><td>${escapeHtml(v.plate_number||'-')}</td>
+      <td>${escapeHtml(v.vehicle_type||'-')}</td><td>${escapeHtml(v.owner||'-')}</td>
+      <td>${escapeHtml(v.manufacture_date||'-')}</td><td>${escapeHtml(v.passenger_count||'-')}</td>
+      <td>${escapeHtml(v.emission_standard||'-')}</td>
+      <td>${escapeHtml(v.rated_power||'-')}</td><td>${escapeHtml(v.rated_speed||'-')}</td>
+      <td>${escapeHtml(v.mileage_km||'-')}</td><td>${escapeHtml(v.drive_type||'-')}</td>
+      <td>${escapeHtml(v.parking_type||'-')}</td>
+      <td>${badge(v.front_independent_suspension)} / ${badge(v.rear_independent_suspension)}</td>
+      <td>${badge(v.manual_transmission)}</td>
+      <td>${badge(v.air_suspension)}${v.air_suspension?' '+escapeHtml(v.air_suspension_axles||''):''}</td>
+      <td>${v.has_tail_lift?escapeHtml(v.tail_lift_mass_kg||0)+'kg':'-'}</td>
+      <td>${escapeHtml(v.introducer||'-')}</td><td>${escapeHtml(v.phone||'-')}</td>
+      <td>${escapeHtml(v.recorder||'-')}</td>
+      <td><button class="btn sm sec" onclick="editVehicle(${v.id})">编辑</button>
+          <button class="btn sm sec" onclick="announceForVehicle(${v.id})">公告</button>
+          ${(ME&&ME.permissions&&ME.permissions.delete_vehicle)?`<button class="btn sm danger" onclick="delVehicle(${v.id})">删除</button>`:''}</td>
+    </tr>`).join('');
+}
+
+function renderPager(){
+  const el=document.getElementById('pager');
+  const {page,pages,total}=LIST;
+  if(!total){el.innerHTML='';return;}
+  const nums=[];
+  const from=Math.max(1,page-2), to=Math.min(pages,from+4);
+  for(let i=Math.max(1,to-4);i<=to;i++)nums.push(i);
+  el.innerHTML=`<span>共 ${total} 条 · 第 ${page} / ${pages} 页</span>
+    <button ${page<=1?'disabled':''} onclick="loadVehicles(${page-1})">上一页</button>
+    ${nums.map(n=>`<button class="${n===page?'cur':''}" onclick="loadVehicles(${n})">${n}</button>`).join('')}
+    <button ${page>=pages?'disabled':''} onclick="loadVehicles(${page+1})">下一页</button>`;
+}
+
+function onSearchInput(){
+  clearTimeout(SEARCH_TIMER);
+  SEARCH_TIMER=setTimeout(()=>{LIST.q=document.getElementById('listSearch').value.trim();loadVehicles(1);},280);
+}
+function onSizeChange(){
+  LIST.size=Number(document.getElementById('listSize').value)||20;
+  loadVehicles(1);
+}
+
+// ---- 统计看板 ----
+const PALETTE=["#1e5eff","#0ea5e9","#14b8a6","#f59e0b","#8b5cf6","#ef4444","#22c55e","#64748b","#e11d48","#0891b2"];
+let DASH=null,DASH_PARAMS={},DASH_REQ=0;
+
+function qs(obj){
+  return Object.keys(obj).filter(k=>obj[k]!==undefined&&obj[k]!==null&&obj[k]!=='')
+    .map(k=>encodeURIComponent(k)+'='+encodeURIComponent(obj[k])).join('&');
+}
+function fmtNum(n){
+  if(n===null||n===undefined||n==='')return '—';
+  return Number(n).toLocaleString('zh-CN');
+}
+function chartEmpty(text){
+  return '<div class="chart-empty">'+(text||'暂无数据')+'</div>';
+}
+function dashRangeParams(){
+  const v=document.getElementById('dashRange').value;
+  const today=nowBeijing().slice(0,10);
+  if(v==='all')return {};
+  if(v==='month')return {start:today.slice(0,7)+'-01',end:today};
+  if(v==='30')return {start:bjShift(-29),end:today};
+  if(v==='year')return {start:today.slice(0,4)+'-01-01',end:today};
+  if(v==='custom'){
+    const s=document.getElementById('dashStart').value,e=document.getElementById('dashEnd').value;
+    if(!s&&!e){msg('请选择起止日期',false);return {};}
+    return {start:s,end:e};
+  }
+  return {};
+}
+function bjShift(days){
+  const base=new Date(nowBeijing().slice(0,10)+'T12:00:00+08:00');
+  base.setUTCDate(base.getUTCDate()+days);
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(base);
+}
+function onDashRange(){
+  const v=document.getElementById('dashRange').value;
+  document.getElementById('dashCustom').classList.toggle('hidden',v!=='custom');
+  if(v!=='custom')loadDashboard();
+}
+
+async function loadDashboard(){
+  if(!ME)return;
+  const params=Object.assign({},dashRangeParams());
+  const st=document.getElementById('dashStation');
+  if(ME.role==='admin'&&st&&st.value)params.station_id=st.value;
+  const req=++DASH_REQ;
+  const kpi=document.getElementById('kpiGrid');
+  if(!DASH)kpi.innerHTML='<div class="chart-empty" style="grid-column:1/-1;">统计中…</div>';
+  try{
+    const r=await api('/api/stats/overview?'+qs(params));
+    if(req!==DASH_REQ)return; // 快速切换筛选时只渲染最后一次结果
+    DASH=r;DASH_PARAMS=params;
+    renderKpi(r);renderCharts(r);renderInsights(r);renderQuality(r);
+    const scope=(ME.role==='admin'&&st&&st.value)?st.options[st.selectedIndex].text:(ME.station_name||'全部检测站');
+    const rangeText=r.range.start?(r.range.start+' 至 '+(r.range.end||'今天')):(r.range.end?('截至 '+r.range.end):'全部数据');
+    document.getElementById('dashSub').textContent=
+      `${scope} · ${rangeText} · 共 ${r.total} 条 · 更新于 ${r.generated_at.slice(11)}`;
+  }catch(e){
+    kpi.innerHTML='<div class="chart-empty" style="grid-column:1/-1;">统计加载失败：'+escapeHtml(e.message)+'</div>';
+  }
+}
+
+function renderKpi(r){
+  const k=r.kpi;
+  const monthSub=k.month_delta===null?'上月无数据':(k.month_delta>=0?'环比 +':'环比 ')+k.month_delta+'%';
+  const cards=[
+    {label:'车辆总数',value:fmtNum(k.total),unit:'辆',sub:'当前筛选范围',accent:true},
+    {label:'本月新增',value:fmtNum(k.this_month),unit:'辆',sub:monthSub},
+    {label:'今日新增',value:fmtNum(k.today),unit:'辆',sub:'北京时间'},
+    {label:'涉及车型',value:fmtNum(k.type_count),unit:'种',sub:'按车辆类型统计'},
+    {label:'平均功率',value:k.avg_power===null?'—':fmtNum(k.avg_power),unit:'kW',sub:k.max_power?('最高 '+k.max_power+' kW'):'暂无功率数据'},
+    {label:'平均里程',value:k.avg_mileage===null?'—':fmtNum(k.avg_mileage),unit:'km',sub:k.max_mileage?('最高 '+fmtNum(k.max_mileage)+' km'):'暂无里程数据'},
+    {label:'平均车龄',value:k.avg_age===null?'—':k.avg_age,unit:'年',sub:'按出厂日期计算'},
+    {label:'空气悬架占比',value:k.air_rate,unit:'%',sub:'空悬车辆比例'},
+    {label:'尾板车辆占比',value:k.tail_rate,unit:'%',sub:'加装尾板比例'},
+    {label:'数据质量',value:r.quality.score,unit:'分',sub:r.quality.level==='good'?'良好':r.quality.level==='bad'?'需整改':'需关注'}
+  ];
+  document.getElementById('kpiGrid').innerHTML=cards.map(c=>
+    `<div class="kpi ${c.accent?'accent':''}">
+       <div class="k-label">${c.label}</div>
+       <div class="k-value">${c.value}<small>${c.unit}</small></div>
+       <div class="k-sub">${c.sub}</div>
+     </div>`).join('');
+}
+
+function renderCharts(r){
+  document.getElementById('chartTrend').innerHTML=chartLine(r.trend_monthly);
+  document.getElementById('chartType').innerHTML=chartBarH(r.by_type.slice(0,8));
+  document.getElementById('chartUse').innerHTML=chartDonut(r.by_use_nature);
+  document.getElementById('chartPower').innerHTML=chartBars(r.power_hist);
+  document.getElementById('chartMileage').innerHTML=chartBars(r.mileage_hist);
+  document.getElementById('chartDrive').innerHTML=chartDonut(r.by_drive);
+  const box=document.getElementById('stationChartBox');
+  if(ME&&ME.role==='admin'&&r.by_station&&r.by_station.length){
+    box.classList.remove('hidden');
+    document.getElementById('chartStation').innerHTML=chartBarH(r.by_station);
+  }else{
+    box.classList.add('hidden');
+  }
+}
+
+function chartLine(data){
+  if(!data||!data.length)return chartEmpty();
+  const W=680,H=250,PL=44,PR=16,PT=18,PB=34;
+  const max=Math.max.apply(null,data.map(d=>d.count).concat([1]));
+  const iw=W-PL-PR,ih=H-PT-PB;
+  const X=i=>data.length===1?PL+iw/2:PL+i*iw/(data.length-1);
+  const Y=v=>PT+ih-(v/max)*ih;
+  let grid='';
+  for(let g=0;g<=4;g++){
+    const gy=PT+ih*g/4;
+    grid+=`<line x1="${PL}" y1="${gy}" x2="${W-PR}" y2="${gy}" stroke="#eef1f6"/>`;
+    grid+=`<text x="${PL-8}" y="${gy+3.5}" text-anchor="end" font-size="10" fill="#94a3b8">${Math.round(max*(4-g)/4)}</text>`;
+  }
+  const pts=data.map((d,i)=>X(i).toFixed(1)+','+Y(d.count).toFixed(1)).join(' ');
+  const area=PL+','+(PT+ih)+' '+pts+' '+X(data.length-1).toFixed(1)+','+(PT+ih);
+  const dots=data.map((d,i)=>`<circle cx="${X(i).toFixed(1)}" cy="${Y(d.count).toFixed(1)}" r="3.6" fill="#fff" stroke="#1e5eff" stroke-width="2"><title>${escapeHtml(d.label)}：${d.count} 辆</title></circle>`).join('');
+  const step=Math.max(1,Math.ceil(data.length/7));
+  const labels=data.map((d,i)=>(i%step===0||i===data.length-1)
+    ?`<text x="${X(i).toFixed(1)}" y="${H-11}" text-anchor="middle" font-size="10" fill="#94a3b8">${escapeHtml(d.label.slice(2))}</text>`:'').join('');
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">
+    ${grid}<polygon points="${area}" fill="rgba(30,94,255,.09)"/>
+    <polyline points="${pts}" fill="none" stroke="#1e5eff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}${labels}</svg>`;
+}
+
+function chartBarH(data){
+  if(!data||!data.length)return chartEmpty();
+  const rows=data.length;
+  const W=680,H=Math.max(120,20+rows*30),PL=108,PR=52,PT=10;
+  const max=Math.max.apply(null,data.map(d=>d.count).concat([1]));
+  const iw=W-PL-PR;
+  let out='';
+  data.forEach((d,i)=>{
+    const y=PT+i*30, bh=16, bw=Math.max(2,(d.count/max)*iw);
+    const name=d.name.length>8?d.name.slice(0,8)+'…':d.name;
+    out+=`<text x="${PL-10}" y="${y+13}" text-anchor="end" font-size="11" fill="#4b5563">${escapeHtml(name)}</text>
+      <rect x="${PL}" y="${y}" width="${iw}" height="${bh}" rx="4" fill="#f1f4f9"/>
+      <rect x="${PL}" y="${y}" width="${bw.toFixed(1)}" height="${bh}" rx="4" fill="#1e5eff">
+        <title>${escapeHtml(d.name)}：${d.count} 辆（${d.ratio}%）</title></rect>
+      <text x="${(PL+bw+7).toFixed(1)}" y="${y+12.5}" font-size="11" fill="#334155">${d.count}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">${out}</svg>`;
+}
+
+function chartDonut(data){
+  if(!data||!data.length)return chartEmpty();
+  const total=data.reduce((s,d)=>s+d.count,0)||1;
+  const W=680,H=250,cx=138,cy=125,r=78,sw=26,C=2*Math.PI*r;
+  let off=0,segs='',legend='';
+  data.slice(0,8).forEach((d,i)=>{
+    const frac=d.count/total,len=frac*C;
+    if(len>0.5){
+      segs+=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${PALETTE[i%PALETTE.length]}"
+        stroke-width="${sw}" stroke-dasharray="${(len-2).toFixed(1)} ${(C-len+2).toFixed(1)}"
+        stroke-dashoffset="${(-off).toFixed(1)}" transform="rotate(-90 ${cx} ${cy})">
+        <title>${escapeHtml(d.name)}：${d.count} 辆（${d.ratio}%）</title></circle>`;
+    }
+    off+=len;
+    const ly=46+i*24;
+    legend+=`<rect x="300" y="${ly-9}" width="10" height="10" rx="2.5" fill="${PALETTE[i%PALETTE.length]}"/>
+      <text x="317" y="${ly}" font-size="11" fill="#4b5563">${escapeHtml(d.name.length>10?d.name.slice(0,10)+'…':d.name)}</text>
+      <text x="${W-14}" y="${ly}" text-anchor="end" font-size="11" fill="#334155">${d.count} 辆 · ${d.ratio}%</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">
+    ${segs}<text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="24" font-weight="700" fill="#16305c">${total}</text>
+    <text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="11" fill="#94a3b8">总计（辆）</text>
+    ${legend}</svg>`;
+}
+
+function chartBars(data){
+  if(!data||!data.length)return chartEmpty();
+  const W=680,H=240,PL=40,PR=14,PT=18,PB=36;
+  const max=Math.max.apply(null,data.map(d=>d.count).concat([1]));
+  const iw=W-PL-PR,ih=H-PT-PB;
+  const bw=Math.min(64,iw/data.length*0.6);
+  let out='';
+  for(let g=0;g<=4;g++){
+    const gy=PT+ih*g/4;
+    out+=`<line x1="${PL}" y1="${gy}" x2="${W-PR}" y2="${gy}" stroke="#eef1f6"/>
+      <text x="${PL-7}" y="${gy+3.5}" text-anchor="end" font-size="10" fill="#94a3b8">${Math.round(max*(4-g)/4)}</text>`;
+  }
+  data.forEach((d,i)=>{
+    const cx=PL+iw/data.length*(i+0.5),bh=(d.count/max)*ih;
+    out+=`<rect x="${(cx-bw/2).toFixed(1)}" y="${(PT+ih-bh).toFixed(1)}" width="${bw}" height="${Math.max(d.count?2:0,bh).toFixed(1)}" rx="4" fill="#1e5eff">
+        <title>${escapeHtml(d.label)}：${d.count} 辆</title></rect>
+      <text x="${cx.toFixed(1)}" y="${H-18}" text-anchor="middle" font-size="10" fill="#94a3b8">${escapeHtml(d.label)}</text>`;
+    if(d.count)out+=`<text x="${cx.toFixed(1)}" y="${(PT+ih-bh-6).toFixed(1)}" text-anchor="middle" font-size="10" fill="#334155">${d.count}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">${out}</svg>`;
+}
+
+function renderInsights(r){
+  const el=document.getElementById('insightList');
+  const list=r.insights||[];
+  el.innerHTML=list.length?list.map(i=>
+    `<div class="insight ${escapeHtml(i.level)}"><div><span class="i-title">${escapeHtml(i.title)}</span>${escapeHtml(i.text)}</div></div>`
+  ).join(''):chartEmpty('暂无分析结论');
+}
+
+function renderQuality(r){
+  const q=r.quality||{score:100,issues:[],missing:[],level:'good'};
+  const color=q.score>=90?'#16a34a':q.score>=75?'#f59e0b':'#dc2626';
+  const label=q.level==='good'?'良好':q.level==='bad'?'需整改':q.level==='empty'?'暂无数据':'需关注';
+  let html=`<div class="quality-head">
+    <div class="score-ring" style="--p:${q.score}%;--ring:${color}"><span>${q.score}</span></div>
+    <div><div style="font-weight:600;color:#16305c;">数据质量 ${label}</div>
+    <div class="hint">满分 100 分 · 当前范围 ${r.total} 条记录</div></div></div>`;
+  if(q.issues&&q.issues.length){
+    html+='<div class="q-list">'+q.issues.map(i=>
+      `<div class="q-item"><b>${escapeHtml(i.text)}</b>${i.samples&&i.samples.length?'<br>示例：'+escapeHtml(i.samples.join('、')):''}</div>`
+    ).join('')+'</div>';
+  }else{
+    html+='<div class="q-ok">未发现明显的缺失或异常，数据质量良好。</div>';
+  }
+  if(q.missing&&q.missing.length){
+    html+='<p class="hint" style="margin-top:10px;">字段完整度：'+
+      q.missing.map(m=>escapeHtml(m.label)+' '+m.rate+'%').join(' · ')+'</p>';
+  }
+  document.getElementById('qualityBox').innerHTML=html;
+}
+
+// ---- 多格式导出 ----
+async function downloadExport(fmt){
+  const params={fmt};
+  const onStats=document.getElementById('panel-stats').classList.contains('active');
+  if(onStats&&DASH){
+    Object.assign(params,DASH_PARAMS);
+    const st=document.getElementById('dashStation');
+    if(ME.role==='admin'&&st&&st.value)params.station_id=st.value;
+  }else{
+    params.q=(document.getElementById('listSearch').value||'').trim();
+    const st=document.getElementById('listStation');
+    if(ME.role==='admin'&&st&&st.value)params.station_id=st.value;
+  }
+  const label={xlsx:'Excel',docx:'Word',pdf:'PDF',csv:'CSV',json:'JSON'}[fmt]||fmt.toUpperCase();
+  msg('正在生成 '+label+' 文件，请稍候…',true);
+  try{
+    const path='/api/export?'+qs(params);
+    const headers={};
+    if(TOKEN){headers['Authorization']='Bearer '+TOKEN;headers['X-Auth-Token']=TOKEN;}
+    const sc=getShareCode();
+    const url=sc?path+'&sharecode='+encodeURIComponent(sc):path;
+    const res=await fetch(url,{headers});
+    if(!res.ok){
+      let d={};try{d=await res.json();}catch(e){}
+      throw new Error(d.detail||('生成失败（HTTP '+res.status+'）'));
+    }
+    const blob=await res.blob();
+    let name='车辆信息.'+fmt;
+    const cd=res.headers.get('content-disposition')||'';
+    const m=cd.match(/filename\*=UTF-8''([^;]+)/);
+    if(m){try{name=decodeURIComponent(m[1]);}catch(e){}}
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(a.href),2500);
+    msg(label+' 已生成并开始下载（'+name+'）',true);
+  }catch(e){msg('导出失败：'+e.message,false);}
+}
+
+function refreshStatsIfVisible(){
+  if(document.getElementById('panel-stats').classList.contains('active'))loadDashboard();
+}
+
+function nowBeijing(){
+  // 统一为补零格式 YYYY-MM-DD HH:mm:ss，与后端存储格式保持一致
+  const f=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',
+    day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const o={};f.formatToParts(new Date()).forEach(x=>{o[x.type]=x.value;});
+  return `${o.year}-${o.month}-${o.day} ${o.hour}:${o.minute}:${o.second}`;
+}
+
+async function editVehicle(id){
+  const v=await api('/api/vehicles/'+id);
+  document.getElementById('editId').value=v.id;
+  TEXT_FIELDS.forEach(f=>{const el=document.querySelector(`[name="${f}"]`);if(el)el.value=v[f]||'';});
+  BOOL_FIELDS.forEach(f=>{const el=document.querySelector(`[name="${f}"]`);if(el)el.value=v[f]?'1':'0';});
+  document.getElementById('airSel').value=v.air_suspension?'1':'0';toggleAir();
+  document.querySelectorAll('#airAxles input').forEach(c=>c.checked=(v.air_suspension_axles||'').split(',').includes(c.value));
+  document.getElementById('tailSel').value=v.has_tail_lift?'1':'0';toggleTail();
+  document.getElementById('createdAt').value=v.created_at||'';
+  TEXT_FIELDS.forEach(f=>{const el=document.querySelector(`[name="${f}"]`);if(el)markField(el,'manual');});
+  document.getElementById('formTitle').textContent='编辑车辆信息（ID:'+v.id+'）';
+  document.getElementById('submitBtn').textContent='保存修改';
+  document.querySelector('[data-panel="form"]').click();
+}
+
+// ---- 行驶证拍照 OCR ----
+let OCR_BASE64 = "";
+let OCR_FALLBACK_TIMER = null;
+
+// 拍照：带 capture 的 input，直接调系统相机
+function openCamera(){
+  const el=document.getElementById('ocrCamera');
+  if(!el){msg('当前浏览器不支持拍照，请改用「从相册选择」',false);return;}
+  // 部分安卓 WebView / 微信内置浏览器没有相机权限时会静默失败，
+  // 给一条兜底提示，避免用户以为按钮没反应
+  clearTimeout(OCR_FALLBACK_TIMER);
+  OCR_FALLBACK_TIMER=setTimeout(function(){
+    const s=document.getElementById('ocrStatusText');
+    if(s&&!OCR_BASE64)s.textContent='若相机没有弹出，请点「从相册选择」';
+  },2600);
+  try{el.click();}catch(e){
+    msg('相机调用失败，请改用「从相册选择」',false);
+  }
+}
+
+// 相册：不带 capture 的 input，系统会给出「拍照 / 相册 / 文件」选择
+function openAlbum(){
+  const el=document.getElementById('ocrAlbum');
+  if(!el){msg('当前浏览器不支持选择图片',false);return;}
+  clearTimeout(OCR_FALLBACK_TIMER);
+  try{el.click();}catch(e){
+    msg('相册调用失败，请检查浏览器是否允许访问照片',false);
+  }
+}
+
+function onOcrPicked(e){
+  const input=e.target;
+  const file=input.files&&input.files[0];
+  clearTimeout(OCR_FALLBACK_TIMER);
+  if(!file)return;
+  // 允许连续选择同一张图片：不清空的话第二次不会触发 change
+  const resetInput=function(){try{input.value='';}catch(e){}};
+  const status=document.getElementById('ocrStatusText');
+  const name=(file.name||'').toLowerCase();
+  const type=(file.type||'').toLowerCase();
+  if(/hei[cf]/.test(type)||/\.(heic|heif)$/.test(name)){
+    if(!/safari/i.test(navigator.userAgent)){
+      status.textContent='';
+      msg('HEIC 格式部分安卓机无法解码，请在手机相机设置里改为「兼容性最佳（JPEG）」后重拍',false);
+      resetInput();
+      return;
+    }
+  }
+  if(file.size>20*1024*1024){
+    status.textContent='';
+    msg('图片超过 20MB，请重拍或压缩后再选',false);
+    resetInput();
+    return;
+  }
+  status.textContent='图片处理中…';
+  const reader=new FileReader();
+  reader.onerror=function(){
+    status.textContent='';
+    msg('图片读取失败，请重新拍照或换一张图片',false);
+    resetInput();
+  };
+  reader.onload=function(ev){
+    const img=new Image();
+    img.onload=function(){
+      // 压缩：最长边 1600px，JPEG 0.85，控制 base64 体积
+      try{
+        const max=1600;let w=img.width,h=img.height;
+        if(!w||!h){throw new Error('empty');}
+        if(w>h&&w>max){h=Math.round(h*max/w);w=max;}
+        else if(h>=w&&h>max){w=Math.round(w*max/h);h=max;}
+        const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        OCR_BASE64=canvas.toDataURL('image/jpeg',0.85);
+        const prev=document.getElementById('ocrPreview');
+        prev.src=OCR_BASE64;prev.style.display='block';
+        document.getElementById('ocrRecogBtn').style.display='inline-block';
+        status.textContent='已选择图片，点击「识别并填写」';
+      }catch(err){
+        status.textContent='';
+        msg('图片解码失败，请换一张 JPEG/PNG 图片重试',false);
+      }
+    };
+    img.onerror=function(){
+      status.textContent='';
+      msg('这张图片无法在浏览器中打开（可能是 HEIC 或已损坏），请用相册里的「编辑-另存为 JPEG」后再选',false);
+    };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+  resetInput();
+}
+
+// ---- 字段来源与填写优先级：行驶证识别 > 公告自动带入 > 手动填写 ----
+// 目的：公告回填永远不覆盖识别结果，也不覆盖用户已经手打的内容。
+const FIELD_SRC={};               // field -> 'ocr' | 'ann' | 'manual'
+const SRC_LABEL={ocr:'行驶证识别',ann:'公告带入',vecc:'环保随车清单',manual:'手动填写'};
+
+function markField(el,src){
+  if(!el)return;
+  const name=el.getAttribute('name')||'';
+  if(src){
+    FIELD_SRC[name]=src;
+    el.dataset.src=src;
+    el.title='来源：'+(SRC_LABEL[src]||src);
+  }
+}
+
+function setFieldValue(field,value,src){
+  // src='ocr' 时无条件覆盖；src='ann' 只在空白且非识别结果时补入；
+  // 不传 src 视为手动设置（编辑回填、用户操作）。
+  const el=document.querySelector(`[name="${field}"]`);
+  if(!el)return false;
+  const prev=FIELD_SRC[field];
+  const cur=(el.value||'').trim();
+  const kind=src||'manual';
+  if(kind==='ann'){
+    if(prev==='ocr')return false;          // 行驶证优先
+    if(prev==='vecc')return false;         // 随车清单更精确
+    // 下拉框的默认值（如「否」=0）不算用户已填，否则布尔项永远带不进来
+    const pristineSelect=el.tagName==='SELECT'&&!prev;
+    // prev==='ann' 表示上一次公告带入的旧值，允许被本次公告覆盖
+    if(cur&&!pristineSelect&&prev!=='ann')return false;
+  }
+  if(kind==='vecc'){
+    if(prev==='ocr')return false;          // 行驶证优先
+    if(prev==='manual'&&cur)return false;  // 手填值不覆盖
+    // 公告值可被随车清单覆盖：同一 VIN 的清单比车型公告更准
+  }
+  if(kind==='manual'&&prev==='ocr'&&cur&&String(value).trim()===cur){
+    return false;
+  }
+  if(el.tagName==='SELECT'){
+    let found=false;
+    for(const o of el.options){if(o.value===value||o.text===value){found=true;break;}}
+    if(!found){
+      const opt=document.createElement('option');
+      opt.value=value;opt.text=value+'（公告/识别值，请核对）';
+      el.appendChild(opt);
+    }
+    el.value=[...el.options].find(o=>o.value===value||o.text===value).value;
+  }else{
+    el.value=value;
+  }
+  markField(el,kind);
+  el.classList.add('filling');
+  setTimeout(()=>el.classList.remove('filling'),2200);
+  return true;
+}
+
+// 用户一动手，就把该字段降级为「手动」，后续公告不再覆盖
+document.addEventListener('input',function(e){
+  const el=e.target;
+  if(!el||!el.getAttribute||!el.getAttribute('name'))return;
+  if(el.tagName!=='INPUT'&&el.tagName!=='SELECT'&&el.tagName!=='TEXTAREA')return;
+  if(FIELD_SRC[el.getAttribute('name')]==='ocr')return; // 识别结果保留绿色标记
+  markField(el,'manual');
+});
+
+function modelFromBrandModel(text){
+  // 「别克牌SGM6475DAA1」→ SGM6475DAA1：取最长的一段字母数字，汉字品牌名自然被排除
+  const s=String(text||'').toUpperCase().replace(/[^0-9A-Z\-]/g,' ');
+  const parts=s.match(/[A-Z0-9\-]{5,}/g)||[];
+  if(!parts.length)return '';
+  parts.sort(function(a,b){return b.length-a.length;});
+  return parts[0].replace(/^-+|-+$/g,'');
+}
+
+async function runOCR(){
+  if(!OCR_BASE64){msg('请先拍照或选择图片',false);return;}
+  const btn=document.getElementById('ocrRecogBtn');
+  const status=document.getElementById('ocrStatusText');
+  btn.disabled=true;status.textContent='识别中，请稍候…';
+  document.getElementById('ocrReview').style.display='none';
+  try{
+    const r=await api('/api/ocr/vehicle-license',{method:'POST',body:{image_base64:OCR_BASE64}});
+    const f=r.fields||{};
+    let count=0;
+    for(const [k,v] of Object.entries(f)){if(setFieldValue(k,v,'ocr'))count++;}
+    // 核对提示
+    const lines=[...(r.warnings||[]),...(r.checks||[])];
+    const box=document.getElementById('ocrReview');
+    if(lines.length){
+      box.innerHTML='<strong>请人工核对以下内容</strong><ul>'+lines.map(x=>'<li>'+x+'</li>').join('')+'</ul>'+
+        '<div style="margin-top:6px;">'+r.accuracy_note+'</div>';
+      box.style.display='block';
+    }
+    status.textContent='识别完成（'+((r.provider_label)||'OCR')+'），填入 '+count+' 个字段';
+    msg('识别完成，请核对后提交',true);
+    // 识别出 VIN 与发动机号后，自动带进随车清单并查询，不用再手输一遍
+    syncVeccFromForm(true);
+    // 识别出品牌型号后顺手查公告：参数一次性带出，用户不用再点一次
+    const bmEl=document.querySelector('#vForm [name="brand_model"]');
+    const model=modelFromBrandModel(bmEl?bmEl.value:'');
+    if(model){
+      const q=document.getElementById('annQuery');
+      if(q)q.value=model;
+      setTimeout(function(){searchSpec(model,true);},400);
+    }
+  }catch(e){status.textContent='';msg('识别失败：'+e.message,false);}
+  finally{btn.disabled=false;}
+}
+
+// ---- 汽车公告查询（在线优先，本地兜底）----
+const ANN_LABELS={model_code:'车辆型号',brand:'品牌',vehicle_name:'车辆名称',enterprise:'生产企业',
+  announcement_no:'公告批次',engine_model:'发动机型号',fuel_type:'燃料种类',displacement:'排量(ml)',
+  rated_power:'额定功率(kW)',rated_speed:'额定转速(r/min)',emission_standard:'排放标准',
+  overall_dimension:'外廓尺寸(mm)',wheelbase:'轴距(mm)',curb_weight:'整备质量(kg)',
+  gross_weight:'总质量(kg)',tire_spec:'轮胎规格',axle_count:'轴数'};
+let ANN_MATCHES=[];          // 本地库结果
+let ANN_ONLINE=[];           // 在线结果
+let ANN_STATE={page:1,pages:1,total:0,keyword:'',kind:'1',mode:''};
+
+function escapeHtml(s){
+  return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function annField(name){const el=document.querySelector('[name="'+name+'"]');return el?(el.value||'').trim():'';}
+function annCurrentQuery(){return (document.getElementById('annQuery').value||'').trim()||annField('brand_model');}
+
+function annKind(){const el=document.getElementById('annKind');return el?el.value:'1';}
+
+async function lookupAnnounce(qOverride,vinOverride,page,autoFill){
+  const q=(qOverride||annCurrentQuery()).trim();
+  const vin=(vinOverride!==undefined?vinOverride:annField('vin')).trim();
+  const box=document.getElementById('annResult');
+  if(!q){msg('请先填写「品牌型号」，或在公告查询框输入车辆型号',false);return;}
+  document.getElementById('annQuery').value=q;
+  box.style.display='block';box.innerHTML='<div class="ann-empty">正在调阅工信部公告…</div>';
+  const btn=document.getElementById('annSearchBtn');if(btn)btn.disabled=true;
+  const pg=page||1;
+  ANN_STATE={page:pg,pages:1,total:0,keyword:q,kind:annKind(),mode:''};
+  try{
+    const pageSize=window.innerWidth<640?10:20;
+    const r=await api('/api/announce/online?q='+encodeURIComponent(q)+'&kind='+annKind()+'&page='+pg+'&size='+pageSize);
+    if(r.ok&&(r.items||[]).length){
+      ANN_ONLINE=r.items||[];
+      ANN_STATE.page=r.page||1;ANN_STATE.pages=r.pages||1;ANN_STATE.total=r.total||ANN_ONLINE.length;
+      ANN_STATE.mode='online';
+      renderAnnounceOnline(r);
+      if(autoFill)autoFillSingle(r,q);
+      return;
+    }
+    // 在线无结果 → 本地库
+    await lookupLocal(q,vin);
+  }catch(e){
+    // 网络异常 → 本地库
+    try{await lookupLocal(q,vin,true);}
+    catch(e2){box.innerHTML='<div class="ann-empty">公告查询失败：'+escapeHtml(e.message)+'</div>';}
+  }finally{if(btn)btn.disabled=false;}
+  // 能耗公告查不到时，引导到公告图册（同一型号的公告照片与完整参数）
+  if(!ANN_ONLINE.length&&!ANN_MATCHES.length){
+    const galQ=document.getElementById('galQuery');
+    if(galQ&&!galQ.value)galQ.value=q;
+    box.insertAdjacentHTML('beforeend',
+      '<div class="ann-empty" style="margin-top:8px;">能耗公告没有记录，可改查<b>公告图册</b>，看该型号的出厂设计照片与公告参数：'+
+      '<button type="button" class="btn sm" style="margin-top:6px;" onclick="gotoGallery(decodeURIComponent(\''+
+      encodeURIComponent(q)+'\'))">查公告图册</button></div>');
+  }
+}
+
+// 型号失焦自动查询后，命中唯一记录就先把功率填上，减少手打；
+// 有多条候选且功率不一致时不猜，交给用户点「一键填入」。
+function autoFillSingle(r,q){
+  if(annField('rated_power'))return;
+  const key=(q||'').toUpperCase().replace(/\s+/g,'');
+  const items=(r.items||[]).filter(x=>x.rated_power);
+  if(!items.length)return;
+  const exact=items.filter(x=>(x.vehicle_number||'').toUpperCase()===key);
+  let pick=null;
+  if(exact.length){
+    pick=exact[0];
+  }else if(items.length===1){
+    pick=items[0];
+  }else{
+    // 候选多条但功率完全一致时，填哪个都一样，可安全带入
+    const uniq=[...new Set(items.map(x=>x.rated_power))];
+    if(uniq.length===1)pick=items[0];
+  }
+  if(!pick)return;
+  const n=fillCommon(pick);
+  if(n)msg('已自动带入 '+(pick.vehicle_number||'公告')+' 的最大净功率 '+(pick.rated_power||'-')+' kW，请核对',true);
+}
+
+async function lookupLocal(q,vin,fromError){
+  const box=document.getElementById('annResult');
+  const r=await api('/api/announce/lookup?q='+encodeURIComponent(q)+'&vin='+encodeURIComponent(vin||''));
+  ANN_MATCHES=r.matches||[];ANN_ONLINE=[];ANN_STATE.mode='local';
+  renderAnnounceLocal(r,fromError);
+}
+
+function annPager(){
+  const st=ANN_STATE;
+  if(st.mode!=='online'||st.pages<=1)return '';
+  return '<div class="ann-pager">'+
+    '<button type="button" class="btn sec sm" '+(st.page<=1?'disabled':'')+' onclick="annGo('+(st.page-1)+')">上一页</button>'+
+    '<span class="hint">第 '+st.page+' / '+st.pages+' 页 · 共 '+st.total+' 条</span>'+
+    '<button type="button" class="btn sec sm" '+(st.page>=st.pages?'disabled':'')+' onclick="annGo('+(st.page+1)+')">下一页</button>'+
+  '</div>';
+}
+function annGo(p){if(p<1||p>ANN_STATE.pages)return;lookupAnnounce(ANN_STATE.keyword,'',p);}
+
+function renderAnnounceOnline(r){
+  const box=document.getElementById('annResult');
+  box.style.display='block';
+  const rows=(r.items||[]).map(function(m,i){
+    const kw=[
+      ['生产企业',m.enterprise],['车辆种类',m.vehicle_type],['排量(ml)',m.displacement],
+      ['最大净功率(kW)',m.rated_power],['变速器',m.transmission],['油耗(L/100km)',m.fuel_consumption],
+      ['启用日期',m.public_time]
+    ].filter(x=>x[1]).map(x=>'<span><b>'+x[0]+'</b>'+escapeHtml(x[1])+'</span>').join('');
+    return '<div class="ann-hit"><div class="ann-head">'+
+      '<div><strong>'+escapeHtml(m.vehicle_number||'-')+'</strong>'+
+      (m.usual_name?' <span class="ann-sub">'+escapeHtml(m.usual_name)+'</span>':'')+'</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;">'+
+      '<button type="button" class="btn sm" onclick="applyOnline('+i+')">一键填入</button>'+
+      (m.vehicle_number?'<button type="button" class="btn sec sm" onclick="gotoGallery(decodeURIComponent(\''+
+        encodeURIComponent(m.vehicle_number)+'\'))">看公告图册</button>':'')+
+      '</div></div>'+
+      '<div class="ann-grid">'+kw+'</div>'+
+      (m.abandon_time?'<div class="hint" style="color:#b45309;margin-top:6px;">该公告已于 '+escapeHtml(m.abandon_time)+' 作废</div>':'')+
+      '</div>';
+  }).join('');
+  box.innerHTML=
+    '<div class="ann-meta">来源：'+escapeHtml(r.source||'工信部')+
+      ' · 匹配：'+(r.matched_by==='vehicleNumber'?'车辆型号':(r.matched_by==='usualName'?'通用名称':'生产企业'))+
+      (r.matched_keyword&&r.matched_keyword!==r.query?'「'+escapeHtml(r.matched_keyword)+'」':'')+
+      ' · 共 '+r.total+' 条'+(r.cached?' · 缓存':'')+'</div>'+
+    rows+annPager()+
+    '<div class="hint" style="margin-top:8px;">公告为工信部公开数据，用于核对；实车参数与公告不一致时以实车和行驶证为准。</div>';
+}
+
+function renderAnnounceLocal(r,fromError){
+  const box=document.getElementById('annResult');
+  box.style.display='block';
+  if(!ANN_MATCHES.length){
+    const off=r.official||{};
+    box.innerHTML='<div class="ann-empty"><b>'+(fromError?'在线公告暂时不可用':'未查询到「'+escapeHtml(r.model||r.query)+'」的公告记录')+'。</b><br>'+
+      '可换一个型号关键字重试，或点下方「全屏查询」逐条翻看（会自动带上型号）。<br>'+
+      '本地公告库现有 '+r.library_count+' 条。</div>'+
+      '<div class="ann-empty" style="margin-top:8px;text-align:left;">'+
+      '<b>还可以这样查：</b><br>'+
+      '<button type="button" class="btn sec sm" style="margin:6px 8px 0 0;" onclick="openAnnounceLayer()">全屏公告查询</button>'+
+      '<a href="'+escapeHtml(off.miit||'https://yhgscx.miit.gov.cn/fuel-consumption-web/mainPage')+'" target="_blank" rel="noopener" style="margin-right:10px;">工信部汽车能源消耗量查询 ↗</a>'+
+      '<br><span class="hint">旧公告系统（service.miit-eidc.org.cn）已停止响应，不再作为入口。</span></div>';
+    return;
+  }
+  box.innerHTML=ANN_MATCHES.map(function(m,i){
+    const cells=Object.keys(ANN_LABELS).filter(k=>m[k]).map(k=>
+      '<span><b>'+ANN_LABELS[k]+'</b>'+escapeHtml(m[k])+'</span>').join('');
+    return '<div class="ann-hit"><div class="ann-head"><strong>'+
+      escapeHtml(m.brand||'')+escapeHtml(m.model_code||'')+
+      (m.vehicle_name?' · '+escapeHtml(m.vehicle_name):'')+'</strong>'+
+      '<button type="button" class="btn sm" onclick="applyAnnounce('+i+')">一键填入</button></div>'+
+      '<div class="ann-grid">'+cells+'</div>'+
+      (m.updated_at?'<div class="hint" style="margin-top:6px;">数据更新：'+escapeHtml(m.updated_at)+'</div>':'')+
+      '</div>';
+  }).join('')+'<div class="hint" style="margin-top:8px;">公告参数来自本机导入的数据，请与实车、行驶证核对后再使用。</div>';
+}
+
+// 车辆种类 → 表单车辆类型（仅在能确定时映射，不猜）
+function mapVehicleType(t){
+  const s=(t||'');
+  if(/乘用车（M1类）/.test(s))return '小型轿车';
+  if(/客车（M2类）/.test(s))return '中型客车';
+  if(/客车（M3类）/.test(s))return '大型客车';
+  if(/货车（N1类）/.test(s))return '轻型货车';
+  if(/货车（N2类）/.test(s))return '中型货车';
+  if(/货车（N3类）/.test(s))return '重型货车';
+  return '';
+}
+
+function fillCommon(o){
+  let n=0;
+  // 功率：公告「最大净功率」与额定功率口径接近，填入并提示核对
+  if(o.rated_power&&setFieldValue('rated_power',o.rated_power,'ann'))n++;
+  // 品牌型号由 setFieldValue 统一判重：识别/手填值优先，不被公告覆盖
+  if(o.vehicle_number&&setFieldValue('brand_model',o.vehicle_number,'ann'))n++;
+  // 图册查询框跟随型号，省一次输入
+  if(o.vehicle_number){
+    const galQ=document.getElementById('galQuery');
+    if(galQ&&(!galQ.value||galQ.value===GAL.model))galQ.value=o.vehicle_number;
+  }
+  // 车辆类型：仅当表单为空且能明确映射时填
+  if(o.vehicle_type&&!annField('vehicle_type')){
+    const t=mapVehicleType(o.vehicle_type);
+    if(t&&setFieldValue('vehicle_type',t,'ann'))n++;
+  }
+  return n;
+}
+
+function applyOnline(i){
+  const m=ANN_ONLINE[i];if(!m)return;
+  const n=fillCommon(m);
+  if(!n){msg('该公告没有可回填的字段，请手工填写',false);return;}
+  msg('已填入 '+n+' 项（功率 '+(m.rated_power||'-')+' kW），请与实车核对',true);
+}
+
+function applyAnnounce(i){
+  const m=ANN_MATCHES[i];if(!m)return;
+  const n=fillCommon(m);
+  if(!n){msg('该公告记录没有可回填的字段，请手工填写',false);return;}
+  msg('已填入 '+n+' 项，请核对',true);
+}
+
+function fallbackCopy(t){
+  try{
+    const ta=document.createElement('textarea');ta.value=t;
+    ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
+    ta.select();document.execCommand('copy');document.body.removeChild(ta);return true;
+  }catch(e){return false;}
+}
+function copyText(t){
+  if(!t)return Promise.resolve(false);
+  if(navigator.clipboard&&window.isSecureContext){
+    return navigator.clipboard.writeText(t).then(()=>true).catch(()=>fallbackCopy(t));
+  }
+  return Promise.resolve(fallbackCopy(t));
+}
+
+// ---- 公告入口：站内全屏查询优先，官方原站作为核对渠道 ----
+function withShare(url){
+  // 公网发布后带 sharecode，新窗口/iframe 才不会丢访问凭据
+  let sc='';
+  try{sc=new URLSearchParams(location.search).get('sharecode')||'';}catch(e){}
+  if(!sc)return url;
+  return url+(url.indexOf('?')>=0?'&':'?')+'sharecode='+encodeURIComponent(sc);
+}
+
+function openAnnounceLayer(){
+  const q=annCurrentQuery();
+  const kind=annKind();
+  let url=withShare('/announce?auto=1&embed=1&kind='+encodeURIComponent(kind));
+  if(q)url+='&q='+encodeURIComponent(q);
+  const layer=document.getElementById('annLayer');
+  const frame=document.getElementById('annFrame');
+  frame.src=url;
+  layer.classList.add('show');
+  layer.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+}
+
+function closeAnnounceLayer(){
+  const layer=document.getElementById('annLayer');
+  const frame=document.getElementById('annFrame');
+  layer.classList.remove('show');
+  layer.setAttribute('aria-hidden','true');
+  frame.src='about:blank';
+  document.body.style.overflow='';
+}
+
+// 供公告页（iframe 或新窗口）回填调用
+function applyAnnounceFromChild(m){
+  if(!m)return;
+  const n=fillCommon(m);
+  if(!n){msg('该公告没有可回填的字段，请手工填写',false);return;}
+  if(document.getElementById('annLayer').classList.contains('show'))closeAnnounceLayer();
+  msg('已从公告填入 '+n+' 项（最大净功率 '+(m.rated_power||'-')+' kW），请与实车核对',true);
+}
+window.applyAnnounceFromChild=applyAnnounceFromChild;
+
+// 官方原站：只跳实测可达的地址，且必须在用户手势内同步打开，避免被拦截
+function openOfficialSite(){
+  const url='https://yhgscx.miit.gov.cn/fuel-consumption-web/mainPage';
+  const w=window.open(url,'_blank');
+  if(!w){
+    // 被拦截时给出可点击链接，不静默失败
+    const box=document.getElementById('annResult');
+    box.style.display='block';
+    box.innerHTML='<div class="ann-empty"><b>浏览器拦截了新窗口。</b><br>'+
+      '请点这里打开：<a href="'+url+'" target="_blank" rel="noopener">工信部汽车能源消耗量查询 ↗</a><br>'+
+      '或在浏览器地址栏允许本站弹出窗口后重试。</div>';
+    return;
+  }
+  try{w.opener=null;}catch(e){}
+}
+
+// 兼容旧调用名，避免历史页面/脚本引用失效
+function openMiit(){openAnnounceLayer();}
+
+// 兼容旧入口：优先站内自动查询，查不到再引导到官方页面
+function openVecc(){queryVecc(true);}
+
+function syncVeccFromForm(auto){
+  const v=(annField('vin')||'').toUpperCase();
+  const e=annField('engine_number')||'';
+  const vi=document.getElementById('veccVin');
+  const ei=document.getElementById('veccEngine');
+  if(!vi||!ei)return;
+  if(v&&vi.value!==v)vi.value=v;
+  if(e&&ei.value!==e)ei.value=e;
+  if(auto&&v.length===17&&e.length>=6)queryVecc(true);
+}
+
+function fillVeccFromForm(){
+  const vin=annField('vin').toUpperCase();
+  const eng=annField('engine_number');
+  document.getElementById('veccVin').value=vin;
+  document.getElementById('veccEngine').value=eng;
+  if(!vin){msg('请先填写车辆识别代号（VIN）',false);return;}
+  if(!eng){msg('请先填写发动机号码',false);return;}
+  msg('已取表单 VIN 与发动机号，正在查询…',true);
+  queryVecc(true);
+}
+
+let VECC_TIMER=null,VECC_LAST='',VECC_CACHE=null;
+
+function veccAutoQuery(){
+  // VIN 满 17 位且发动机号满 6 位时自动查询一次，避免重复请求同一组合
+  const vin=(document.getElementById('veccVin').value||'').replace(/\s+/g,'').toUpperCase();
+  const eng=(document.getElementById('veccEngine').value||'').replace(/\s+/g,'');
+  if(vin.length!==17||eng.length<6)return;
+  const key=vin+':'+eng.slice(-6).toUpperCase();
+  if(key===VECC_LAST)return;
+  VECC_LAST=key;
+  clearTimeout(VECC_TIMER);
+  VECC_TIMER=setTimeout(function(){queryVecc(true);},500);
+}
+
+async function queryVecc(auto){
+  const box=document.getElementById('veccResult');
+  const vinEl=document.getElementById('veccVin');
+  const engEl=document.getElementById('veccEngine');
+  let vin=(vinEl.value||'').replace(/\s+/g,'').toUpperCase();
+  let eng=(engEl.value||'').replace(/\s+/g,'');
+  if(!vin){vin=annField('vin').toUpperCase();vinEl.value=vin;}
+  if(!eng){eng=annField('engine_number');engEl.value=eng;}
+  if(vin.length!==17){
+    if(!auto)msg('VIN 需为 17 位，请核对行驶证',false);
+    box.innerHTML='<div class="vecc-fail">VIN 需为 17 位。当前 '+(vin.length||0)+' 位，请核对行驶证后再查。</div>';
+    return;
+  }
+  if(eng.length<6){
+    if(!auto)msg('发动机号不足 6 位，请核对行驶证',false);
+    box.innerHTML='<div class="vecc-fail">发动机号不足 6 位，无法取后 6 位。请核对行驶证。</div>';
+    return;
+  }
+  box.innerHTML='<div class="ann-empty">正在用 VIN 与发动机号后 6 位查询随车清单…</div>';
+  const btn=document.getElementById('veccBtn');
+  if(btn)btn.disabled=true;
+  try{
+    const r=await api('/api/vecc/query',{method:'POST',body:{vin:vin,engine_number:eng}});
+    if(!r.ok){
+      box.innerHTML='<div class="vecc-fail"><b>没有查到随车清单。</b><br>'+
+        escapeHtml(r.reason||'平台暂无该车上传记录')+'<br>'+
+        '<span class="hint">后 6 位已自动取「'+escapeHtml(r.fdjh_tail||'')+'」。可能原因：新车尚未上传、发动机号与公告不一致、或该车型不在公开范围。</span>'+
+        '<div style="margin-top:8px;"><a class="btn sec sm" href="'+escapeHtml(r.source_url||'')+'" target="_blank" rel="noopener">到环保网手工查</a></div></div>';
+      return;
+    }
+    renderVecc(r);
+    VECC_LAST=vin+':'+(r.fdjh_tail||'').toUpperCase();
+  }catch(e){
+    box.innerHTML='<div class="vecc-fail">查询失败：'+escapeHtml(e.message)+
+      '<br>可稍后重试，或到环保网手工查询。</div>';
+  }finally{if(btn)btn.disabled=false;}
+}
+
+function renderVecc(r){
+  VECC_CACHE=r;
+  const box=document.getElementById('veccResult');
+  const rows=(r.fields||[]).map(function(f){
+    return '<tr><td style="color:#6b7688;width:38%;">'+escapeHtml(f.label)+'</td><td><b>'+escapeHtml(f.value)+'</b></td></tr>';
+  }).join('');
+  const fill=r.fill||{};
+  const canFill=Object.keys(fill).length;
+  box.innerHTML='<div class="vecc-ok"><b>查询成功，发动机号后 6 位已自动带入：'+escapeHtml(r.fdjh_tail)+'</b>'+
+    '<div class="hint" style="margin:3px 0 8px;">'+escapeHtml(r.note||'')+
+    (r.cached?' · 缓存结果':'')+'</div>'+
+    (rows?'<table style="background:#fff;border-radius:7px;overflow:hidden;">'+rows+'</table>':'')+
+    '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;">'+
+      (canFill?'<button type="button" class="btn sm" onclick="fillFromVecc()">填入表单（'+escapeHtml(Object.values(fill).join('、'))+'）</button>':'')+
+      (r.source_url?'<a class="btn sec sm" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">查看原清单</a>':'')+
+      (r.official_url?'<a class="btn sec sm" href="'+escapeHtml(r.official_url)+'" target="_blank" rel="noopener">环保网原页</a>':'')+
+    '</div></div>';
+  // 排放阶段属于公告级信息，进表单时按优先级写入，不覆盖识别结果
+  if(fill.emission_standard){
+    if(setFieldValue('emission_standard',fill.emission_standard,'vecc')){
+      msg('随车清单已查到，排放阶段「'+fill.emission_standard+'」已带入表单',true);
+    }
+  }
+}
+
+function fillFromVecc(){
+  const r=VECC_CACHE;
+  if(!r||!r.fill){msg('请先查询随车清单',false);return;}
+  let n=0;
+  Object.entries(r.fill).forEach(function([k,v]){if(v&&setFieldValue(k,v,'vecc'))n++;});
+  msg(n?('已带入 '+n+' 项'):'表单已有识别或手填值，未覆盖',true);
+}
+
+// ---- 公告出厂参数与照片（一次查询全部带出）----
+let SPEC=null;
+
+function quickSearch(){
+  const q=(document.getElementById('quickQuery').value||'').trim();
+  if(!q){msg('请输入公告型号或品牌，如 SQR6490CHEVT292',false);document.getElementById('quickQuery').focus();return;}
+  document.getElementById('annQuery').value=q;
+  searchSpec(q);
+}
+
+function useFormModel(){
+  const m=galModelFromForm();
+  if(!m){msg('请先填写「品牌型号」，或直接在上方输入公告型号',false);return;}
+  document.getElementById('quickQuery').value=m;
+  document.getElementById('annQuery').value=m;
+  searchSpec(m);
+}
+
+function specPhotoUrl(im){return withShare(im.thumb||im.url);}
+
+async function searchSpec(modelOverride,auto){
+  const box=document.getElementById('specResult');
+  if(!box)return;
+  const q=(modelOverride||document.getElementById('annQuery').value||'').trim();
+  if(!q){msg('请输入公告型号，如 SQR6490CHEVT292',false);return;}
+  document.getElementById('annQuery').value=q;
+  const quick=document.getElementById('quickQuery');
+  if(quick&&!quick.value)quick.value=q;
+  box.style.display='block';
+  box.innerHTML='<div class="ann-empty">正在调阅公告出厂参数与照片…（首次约 3–6 秒）</div>';
+  const btns=[document.getElementById('annSearchBtn'),document.getElementById('quickBtn')];
+  btns.forEach(b=>{if(b)b.disabled=true;});
+  try{
+    const vinEl=document.querySelector('#vForm [name="vin"]');
+    const vin=(vinEl&&vinEl.value||'').trim();
+    const r=await api('/api/announce/spec?model='+encodeURIComponent(q)+(vin?('&vin='+encodeURIComponent(vin)):''));
+    SPEC=r;
+    if(!r.ok){
+      clearAnnFields(true);  // 换型号查不到时，不能把上一辆车的数据留在表单里
+      // 公告查不到时，环保随车清单是进口车与老车最可靠的后备，先自动试一次
+      if(vin.length===17){try{syncVeccFromForm();queryVecc(true);}catch(e){}}
+      box.innerHTML='<div class="ann-empty"><b>没有查到「'+escapeHtml(q)+'」的公告参数。</b><br>'+
+        escapeHtml(r.reason||'公告库暂无该型号记录')+'<br>'+
+        '进口车、停产车与部分改装车本来就不在工信部公告目录内，可改用环保随车清单核对。'+
+        '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;">'+
+        '<button type="button" class="btn sm" onclick="saveManualSpec()">补录参数到本站库</button>'+
+        '<button type="button" class="btn sec sm" onclick="lookupAnnounce(decodeURIComponent(\''+encodeURIComponent(q)+'\'))">查能耗公告明细</button>'+
+        '<a class="btn sec sm" href="'+escapeHtml(r.source_url||withShare('/announce?auto=1&embed=1&q='+encodeURIComponent(q)))+'" target="_blank" rel="noopener">到公告原页查询</a>'+
+        '</div>'+nearHtml(r)+vinHtml(r)+
+        '<div class="hint" style="margin-top:7px;">补录一次，下次同型号自动带出；管理员还可在「公告库」批量导入。</div></div>';
+      return;
+    }
+    renderSpec(r);
+    // 查到就自动填，不用再点按钮；自动填入仍遵守「识别 > 公告 > 手动」不覆盖规则
+    if(autoFillOn())fillFromSpec(true);
+    if(!auto){
+      if(!document.getElementById('panel-form').classList.contains('active')){
+        document.querySelector('[data-panel="form"]').click();
+      }
+      document.getElementById('annCard').scrollIntoView({behavior:'smooth',block:'center'});
+    }
+  }catch(e){
+    box.innerHTML='<div class="ann-empty">公告查询失败：'+escapeHtml(e.message)+
+      '<br>可稍后重试，或点「全屏查询」直接查公告原页。</div>';
+  }finally{btns.forEach(b=>{if(b)b.disabled=false;});}
+}
+
+const SPEC_LABELS={brand_model:'品牌型号',vehicle_type:'车辆类型',rated_power:'额定功率',
+  rated_speed:'额定转速',passenger_count:'乘员人数',emission_standard:'排放标准',
+  overall_size:'外廓尺寸',wheelbase:'轴距',curb_weight:'整备质量',gross_weight:'总质量',
+  tire_spec:'轮胎规格',max_speed:'最高车速',displacement:'排量',engine_model:'发动机型号',
+  fuel_type:'燃料种类',ann_batch:'公告批次',manual_transmission:'手动挡',
+  track_front:'前轮距',track_rear:'后轮距',axle_count:'总轴数',tire_count:'轮胎数',
+  steering_type:'转向形式',overhang:'前悬/后悬',approach_departure:'接近角/离去角',
+  leaf_spring:'钢板弹簧片数'};
+
+function specFillText(k,v){
+  if(k==='manual_transmission')return v==='1'?'是':'否';
+  return v;
+}
+
+function renderSpec(r){
+  const box=document.getElementById('specResult');
+  const fill=r.fill||{};
+  const groups=(r.groups||[]).map(function(g){
+    return '<div class="spec-group"><h4>'+escapeHtml(g.title)+'</h4><table>'+
+      (g.items||[]).map(function(it){
+        // 每一行只要公告里有对应值，就给一个独立的「填入」，不必整批填
+        const can=it.field&&fill[it.field];
+        const btn=can?'<button type="button" class="mini-fill" onclick="fillOne(\''+it.field+'\',\''+escapeHtml(it.label)+'\')">填入</button>':'';
+        return '<tr><td>'+escapeHtml(it.label)+'</td><td><b>'+escapeHtml(it.value)+'</b></td>'+
+          '<td class="fill-cell">'+btn+'</td></tr>';
+      }).join('')+'</table></div>';
+  }).join('');
+
+  const photos=(r.photos||[]);
+  const photoHtml=photos.length?
+    '<div class="spec-photos">'+photos.slice(0,4).map(function(im,i){
+      return '<img src="'+escapeHtml(specPhotoUrl(im))+'" alt="公告照片'+(i+1)+'" loading="lazy" '+
+        'onclick="openSpecPhotos('+i+')">';
+    }).join('')+'</div>'+
+    (photos.length>4?'<div class="hint" style="margin-top:6px;">共 '+photos.length+' 张，点击任意照片查看全部</div>':'')
+    :'<div class="ann-empty">该公告未提供照片，参数仍可核对。</div>';
+
+  const fillKeys=Object.keys(fill);
+  const fillHtml=fillKeys.length?
+    '<div class="spec-fill"><b>可自动带入表单 '+fillKeys.length+' 项</b>'+
+      '<div class="chips">'+fillKeys.map(k=>'<span>'+escapeHtml(SPEC_LABELS[k]||k)+'：'+escapeHtml(specFillText(k,fill[k]))+'</span>').join('')+'</div>'+
+      '<div class="hint" style="margin:7px 0 8px;">查询后已自动带入空白项；按「行驶证识别 &gt; 公告 &gt; 手动」判重，不覆盖已有内容。</div>'+
+      '<div class="spec-fill-actions"><button type="button" class="btn sm" onclick="fillFromSpec()">重新填入全部</button>'+
+      '<button type="button" class="btn sec sm" onclick="clearAnnFields()">撤销公告带入</button></div></div>'
+    :'<div class="spec-fill">该型号公告未提供可回填字段，请以行驶证与铭牌为准。</div>';
+
+  box.innerHTML=
+    '<div class="spec-head"><div><div class="t">'+escapeHtml(r.title||r.model)+' '+matchBadge(r)+'</div>'+
+      '<div class="m">'+(r.batch?'公告第 '+escapeHtml(r.batch)+' 批':'')+
+      (r.publish_date?' · 发布 '+escapeHtml(r.publish_date):'')+
+      ' · 照片 '+(r.image_count||0)+' 张'+(r.cached?' · 缓存结果':'')+'</div></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">'+
+        '<label class="af-toggle" title="查询后自动把公告参数填入空白字段"><input type="checkbox" id="autoFillChk"'+(autoFillOn()?' checked':'')+' onchange="setAutoFill(this.checked)"> 自动填入</label>'+
+        (r.source_url?'<a class="btn sec sm" href="'+escapeHtml(r.source_url)+'" target="_blank" rel="noopener">公告原页</a>':'')+
+        '<button type="button" class="btn sec sm" onclick="lookupAnnounce(decodeURIComponent(\''+encodeURIComponent(r.model)+'\'))">能耗明细</button>'+
+        '<button type="button" class="btn sec sm" onclick="saveManualSpec()" title="把表单里已填的参数存成本站公告记录，下次同型号自动带出">补录到本站库</button>'+
+      '</div></div>'+
+    candidatesHtml(r)+
+    '<div class="spec-wrap"><div>'+groups+'</div><div>'+photoHtml+fillHtml+vinHtml(r)+
+      '<div class="hint" style="margin-top:10px;line-height:1.7;">'+
+        escapeHtml((r.notes||[]).join(' '))+'</div></div></div>';
+}
+
+function matchBadge(r){
+  const m=r.match||{};
+  if(m.type==='exact')return '<span class="mb ok">公告精确匹配</span>';
+  if(m.type==='variant'){
+    const pct=Math.round((m.score||0)*100);
+    return '<span class="mb warn">近似匹配 '+escapeHtml(m.matched_model||'')+'（'+pct+'%）</span>';
+  }
+  if(m.type==='local'){
+    if(m.confidence==='variant')return '<span class="mb local">本站库 · 近似记录</span>';
+    if(m.confidence==='manual')return '<span class="mb local">本站库 · 人工补录</span>';
+    return '<span class="mb local">本站库</span>';
+  }
+  if(m.type==='energy_only')return '<span class="mb warn">仅能耗备案</span>';
+  return '';
+}
+
+function candidatesHtml(r){
+  const list=(r.candidates||[]);
+  if(list.length<2)return '';
+  const seen={}, uniq=[];
+  list.forEach(function(c){
+    if(!c.model||seen[c.model])return;
+    seen[c.model]=1; uniq.push(c);
+  });
+  if(uniq.length<2)return '';
+  const cur=(r.match||{}).matched_model||'';
+  return '<div class="spec-cands"><span class="lb">同系列公告：</span>'+
+    uniq.slice(0,6).map(function(c){
+      const on=c.model===cur?' on':'';
+      const sc=Math.round((c.score||0)*100);
+      return '<button type="button" class="'+on.trim()+'" onclick="switchSpec(\''+
+        encodeURIComponent(c.model)+'\')" title="'+escapeHtml(c.name||'')+'">'+
+        escapeHtml(c.model)+(c.batch?(' · 第'+escapeHtml(c.batch)+'批'):'')+
+        (c.exact?'':' ·'+sc+'%')+'</button>';
+    }).join('')+'</div>';
+}
+
+function nearHtml(r){
+  const list=(r.candidates||[]);
+  if(!list.length)return '';
+  const seen={}, uniq=[];
+  list.forEach(function(c){
+    if(!c.model||seen[c.model])return;
+    seen[c.model]=1; uniq.push(c);
+  });
+  if(!uniq.length)return '';
+  return '<div class="spec-cands" style="margin-top:10px;"><span class="lb">同系列公告（点选核对）：</span>'+
+    uniq.slice(0,6).map(function(c){
+      const sc=Math.round((c.score||0)*100);
+      return '<button type="button" onclick="switchSpec(\''+encodeURIComponent(c.model)+'\')" title="'+
+        escapeHtml(c.name||'')+'">'+escapeHtml(c.model)+(c.batch?(' · 第'+escapeHtml(c.batch)+'批'):'')+
+        (sc<100?(' ·'+sc+'%'):'')+'</button>';
+    }).join('')+'</div>';
+}
+
+function vinHtml(r){
+  const v=r.vin_info;
+  if(!v||!v.ok)return '';
+  return '<div class="vin-note"><b>VIN 识别：</b>'+
+    (v.items||[]).map(function(it){return escapeHtml(it.label)+' '+escapeHtml(it.value);}).join(' · ')+
+    '<div class="hint" style="margin-top:4px;">'+escapeHtml(v.note||'')+'</div></div>';
+}
+
+function switchSpec(enc){
+  const model=decodeURIComponent(enc);
+  const q=document.getElementById('annQuery');
+  if(q)q.value=model;
+  searchSpec(model);
+  msg('已切换到公告型号 '+model,true);
+}
+
+
+// ---- 本站公告库 ----
+let ANNLIB=null;
+async function loadAnnLib(){
+  const body=document.getElementById('annLibBody');
+  if(!body)return;
+  body.innerHTML='<div class="hint">正在读取…</div>';
+  try{
+    const [lib,miss]=await Promise.all([
+      api('/api/announce/library?limit=15'),
+      api('/api/announce/unmatched?limit=12')
+    ]);
+    ANNLIB={lib:lib,miss:miss};
+    renderAnnLib();
+  }catch(e){
+    body.innerHTML='<div class="hint">读取失败：'+escapeHtml(e.message)+'</div>';
+  }
+}
+
+function renderAnnLib(){
+  const body=document.getElementById('annLibBody');
+  const stat=document.getElementById('annLibStat');
+  if(!body||!ANNLIB)return;
+  const s=ANNLIB.lib.stats||{};
+  if(stat)stat.textContent='收录 '+(s.total||0)+' 个型号 · 累计命中 '+(s.hit_total||0)+' 次';
+  const rows=(ANNLIB.lib.items||[]);
+  const miss=(ANNLIB.miss.items||[]);
+  body.innerHTML=
+    '<div class="ann-lib-stat">'+
+      '<span>收录型号 <b>'+(s.total||0)+'</b></span>'+
+      '<span>人工补录 <b>'+(s.manual||0)+'</b></span>'+
+      '<span>别名记忆 <b>'+(s.aliases||0)+'</b></span>'+
+      '<span>待补录型号 <b>'+(s.misses||0)+'</b></span>'+
+    '</div>'+
+    '<div class="ann-lib-actions">'+
+      '<input type="file" id="annCsvFile" accept=".csv,.txt" onchange="importAnnCsv(this)">'+
+      '<button type="button" class="btn sm sec" onclick="document.getElementById(\'annCsvFile\').click()">导入参数 CSV</button>'+
+      '<button type="button" class="btn sm sec" onclick="loadAnnLib()">刷新</button>'+
+      '<span class="hint">CSV 首行写表头：公告型号,品牌,车辆名称,整备质量,总质量,外廓尺寸,轴距,功率,排量,轮胎规格…</span>'+
+    '</div>'+
+    (miss.length?(
+      '<div class="sec-title">查不到的型号（按次数，点型号直接补录）</div>'+
+      '<div class="spec-cands">'+miss.map(function(m){
+        return '<button type="button" onclick="pickMiss(\''+escapeHtml(m.model)+'\')">'+
+          escapeHtml(m.model)+' ×'+m.count+'</button>';
+      }).join('')+'</div>'
+    ):'')+
+    '<div class="sec-title">最近收录</div>'+
+    (rows.length?
+      '<div class="table-wrap"><table><thead><tr><th>公告型号</th><th>车辆名称</th><th>来源</th><th>更新时间</th><th>命中</th></tr></thead><tbody>'+
+      rows.map(function(r){
+        const src=r.confidence==='manual'?'人工补录':(r.confidence==='variant'?'近似命中':'自动收录');
+        return '<tr><td><b>'+escapeHtml(r.model)+'</b></td><td>'+escapeHtml(r.vehicle_name||'—')+
+          '</td><td>'+src+'</td><td>'+escapeHtml((r.updated_at||'').slice(0,16))+'</td><td>'+(r.hits||0)+'</td></tr>';
+      }).join('')+'</tbody></table></div>'
+      :'<div class="hint">本站库还是空的。查询成功的公告会自动收录，也可以导入 CSV。</div>');
+}
+
+function pickMiss(model){
+  const q=document.getElementById('annQuery');
+  if(q){q.value=model;}
+  msg('已填入 '+model+'：查到参数后点「补录到本站库」即可保存',true);
+  const panel=document.getElementById('panel-form');
+  if(panel&&!panel.classList.contains('active'))document.querySelector('[data-panel="form"]').click();
+}
+
+function importAnnCsv(input){
+  const file=input.files&&input.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async function(){
+    try{
+      const text=String(reader.result||'').replace(/^\uFEFF/,'');
+      const lines=text.split(/\r?\n/).filter(function(x){return x.trim();});
+      if(lines.length<2){msg('CSV 里没有数据行',false);return;}
+      const head=lines[0].split(',').map(function(x){return x.trim().replace(/^"|"$/g,'');});
+      const rows=[];
+      for(let i=1;i<lines.length;i++){
+        const cells=lines[i].split(',').map(function(x){return x.trim().replace(/^"|"$/g,'');});
+        const o={};
+        head.forEach(function(h,j){if(h)o[h]=cells[j]||'';});
+        if(Object.keys(o).length)rows.push(o);
+      }
+      if(!confirm('准备导入 '+rows.length+' 行到本站公告库？\n同型号会覆盖为本次数据。'))return;
+      const r=await api('/api/announce/library/import',{method:'POST',body:JSON.stringify({rows:rows})});
+      msg('导入完成：成功 '+(r.imported||0)+' 行，跳过 '+(r.skipped||0)+' 行',true);
+      loadAnnLib();
+    }catch(e){msg('导入失败：'+e.message,false);}
+    input.value='';
+  };
+  reader.readAsText(file,'utf-8');
+}
+
+function autoFillOn(){
+  try{return localStorage.getItem('annAutoFill')!=='0';}catch(e){return true;}
+}
+
+function setAutoFill(on){
+  try{localStorage.setItem('annAutoFill',on?'1':'0');}catch(e){}
+  msg(on?'已开启：查询后自动填入空白字段':'已关闭自动填入，可点每行「填入」或「重新填入全部」',true);
+}
+
+function updateAnnSpecCount(){
+  const n=document.querySelectorAll('#vForm [data-src="ann"]').length;
+  const b=document.getElementById('annSpecCount');
+  if(!b)return;
+  b.textContent=n?('已带入 '+n+' 项'):'尚未带入';
+  b.classList.toggle('on',n>0);
+}
+
+let SPEC_LAST_FILL={};
+
+function fillFromSpec(silent){
+  if(!SPEC||!SPEC.fill){if(!silent)msg('请先查询公告',false);return;}
+  // 换车型重查时，上一次公告带入、本次公告没有的字段要清掉，避免残留成错误数据
+  Object.keys(SPEC_LAST_FILL).forEach(function(k){
+    if(k in SPEC.fill)return;
+    const el=document.querySelector('[name="'+k+'"]');
+    if(!el||FIELD_SRC[k]!=='ann')return;
+    el.value='';
+    delete FIELD_SRC[k];
+    el.removeAttribute('data-src');
+    el.removeAttribute('title');
+  });
+  let filled=0,skipped=0;
+  Object.entries(SPEC.fill).forEach(function([k,v]){
+    if(!v)return;
+    if(setFieldValue(k,v,'ann'))filled++;else skipped++;
+  });
+  SPEC_LAST_FILL=Object.assign({},SPEC.fill);
+  // 公告带出的型号同步到图册与快速查询框，方便继续查同型号
+  const annQ=document.getElementById('annQuery');
+  if(annQ&&SPEC.model)annQ.value=SPEC.model;
+  const quick=document.getElementById('quickQuery');
+  if(quick&&SPEC.model)quick.value=SPEC.model;
+  updateAnnSpecCount();
+  if(filled>0){
+    // 有实际带入时展开参数区，让用户直接看到填了哪些
+    const box=document.getElementById('annSpecBox');
+    if(box)box.open=true;
+  }
+  if(silent){
+    if(filled>0)msg('公告参数已自动带入 '+filled+' 项（浅蓝色字段），可核对或修改',true);
+    return;
+  }
+  msg(filled?('已按公告带入 '+filled+' 项'+(skipped?('，'+skipped+' 项因已有识别/手填值保留未改'):'')):'表单已有识别或手填值，未覆盖',true);
+}
+
+async function saveManualSpec(){
+  const model=(document.getElementById('annQuery').value||'').trim();
+  if(!model){msg('请先填写公告型号',false);return;}
+  const fill={};
+  Object.keys(SPEC_LABELS).forEach(function(k){
+    const el=document.querySelector('#vForm [name="'+k+'"]');
+    if(!el)return;
+    const v=(el.type==='checkbox')?(el.checked?'1':'0'):String(el.value||'').trim();
+    if(v)fill[k]=v;
+  });
+  const n=Object.keys(fill).length;
+  if(!n){msg('表单里还没有可保存的参数，请先手填几项再补录',false);return;}
+  if(!confirm('把「'+model+'」当前表单里的 '+n+' 项参数存到本站公告库？\n\n下次录入同型号会自动带出，不再联网等待。')) return;
+  try{
+    const r=await api('/api/announce/manual',{method:'POST',body:JSON.stringify({
+      model:model, fill:fill,
+      brand:((document.querySelector('#vForm [name="brand_model"]')||{}).value||'').trim(),
+      vehicle_name:((document.querySelector('#vForm [name="vehicle_type"]')||{}).value||'').trim()
+    })});
+    if(r&&r.ok){
+      msg('已补录 '+model+'（'+r.saved+' 项），下次同型号直接带出',true);
+      const box=document.getElementById('specResult');
+      if(box)box.innerHTML='<div class="ann-empty"><b>'+escapeHtml(model)+' 已存入本站公告库。</b><br>'+
+        '共 '+r.saved+' 项参数。以后录入同型号会自动带出，无需再联网。'+
+        '<div style="margin-top:8px;"><button type="button" class="btn sm sec" onclick="searchSpec(\''+
+        escapeHtml(model)+'\')">重新查询确认</button></div></div>';
+    }else{
+      msg('补录失败：'+((r&&r.detail)||'未知原因'),false);
+    }
+  }catch(e){msg('补录失败：'+e.message,false);}
+}
+
+function fillOne(field,label){
+  if(!SPEC||!SPEC.fill||!SPEC.fill[field]){msg('该行没有可回填的值',false);return;}
+  if(setFieldValue(field,SPEC.fill[field],'ann')){
+    msg('「'+(label||SPEC_LABELS[field]||field)+'」已填入表单',true);
+  }else{
+    msg('「'+(label||SPEC_LABELS[field]||field)+'」已有识别或手填值，未覆盖',false);
+  }
+  updateAnnSpecCount();
+}
+
+function clearAnnFields(silent){
+  let n=0;
+  document.querySelectorAll('#vForm [data-src="ann"]').forEach(function(el){
+    const name=el.getAttribute('name');
+    if(!name)return;
+    el.value='';
+    delete FIELD_SRC[name];
+    el.removeAttribute('data-src');
+    el.removeAttribute('title');
+    n++;
+  });
+  SPEC_LAST_FILL={};
+  updateAnnSpecCount();
+  if(!silent)msg(n?('已撤销 '+n+' 项公告带入值，识别与手填内容未受影响'):'当前没有公告带入的字段',n>0);
+}
+
+function openSpecPhotos(start){
+  if(!SPEC)return;
+  GAL.items=[];GAL.model=SPEC.model||'';
+  // galShow 统一从 GAL.detail.images 取图，这里把聚合结果转成同一结构
+  GAL.detail={images:SPEC.photos||[],fields:[],title:SPEC.title||'',source_url:SPEC.source_url||''};
+  const modal=document.getElementById('galModal');
+  modal.classList.add('show');
+  modal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  document.getElementById('galTitle').textContent=SPEC.title||('公告 '+SPEC.model);
+  document.getElementById('galNote').innerHTML='照片为公告申报图，用于核对出厂设计；以公告原页为准。';
+  const origin=document.getElementById('galOrigin');
+  if(origin)origin.href=SPEC.source_url||'#';
+  renderGalMeta((SPEC.groups||[]).reduce(function(acc,g){
+    (g.items||[]).forEach(function(it){acc.push([it.label,it.value]);});return acc;},[]));
+  renderGalThumbs(SPEC.photos||[]);
+  if(!(SPEC.photos||[]).length){
+    document.getElementById('galCount').textContent='无照片';
+    document.getElementById('galPrev').disabled=true;
+    document.getElementById('galNext').disabled=true;
+    return;
+  }
+  galShow(Math.max(0,start||0));
+}
+
+// ---- 公告图册：出厂设计照片 ----
+const GAL={items:[],detail:null,idx:0,model:''};
+
+function galModelFromForm(){
+  const raw=(annField('brand_model')||'').toUpperCase().replace(/[^0-9A-Z\u4e00-\u9fa5\-]/g,'');
+  const groups=raw.match(/[A-Z0-9\-]{5,}/g)||[];
+  if(groups.length)return groups.sort((a,b)=>b.length-a.length)[0];
+  return raw;
+}
+
+function syncGalleryQuery(doSearch){
+  const m=galModelFromForm();
+  if(!m){msg('请先填写「品牌型号」，或在图册框直接输入公告型号',false);return '';}
+  document.getElementById('galQuery').value=m;
+  if(doSearch)searchGallery(m);
+  return m;
+}
+
+function gotoGallery(model){
+  const q=decodeURIComponent(model||'').trim();
+  const card=document.getElementById('galCard');
+  if(card)card.scrollIntoView({behavior:'smooth',block:'center'});
+  if(q)document.getElementById('galQuery').value=q;
+  searchGallery(q);
+}
+
+async function searchGallery(modelOverride){
+  const input=document.getElementById('galQuery');
+  if(!input)return;
+  const q=(modelOverride||input.value||galModelFromForm()).trim();
+  if(!q){msg('请输入公告型号，如 SQR6490CHEVT292',false);return;}
+  input.value=q;
+  const box=document.getElementById('galResult');
+  box.style.display='block';
+  box.innerHTML='<div class="ann-empty">正在调阅公告图册…</div>';
+  const btn=document.getElementById('galSearchBtn');
+  if(btn)btn.disabled=true;
+  try{
+    const r=await api('/api/announce/gallery?model='+encodeURIComponent(q));
+    GAL.items=r.items||[];
+    GAL.model=r.query||q;
+    if(!r.ok){
+      box.innerHTML='<div class="ann-empty"><b>公告图库暂时不可用。</b><br>'+escapeHtml(r.reason||'')+
+        '<br>可稍后重试，或 <a href="'+escapeHtml(r.source_url||'')+'" target="_blank" rel="noopener">打开公告原页</a> 手动查询。</div>';
+      return;
+    }
+    if(!GAL.items.length){
+      box.innerHTML='<div class="ann-empty"><b>未查到「'+escapeHtml(q)+'」的公告记录。</b><br>'+
+        '公告图册只覆盖现行有效公告车型，停产多年的老型号可能查不到。<br>'+
+        '可换用完整公告型号重试，或 <a href="'+escapeHtml(r.source_url||'')+'" target="_blank" rel="noopener">到公告原页查询</a>。</div>';
+      return;
+    }
+    box.innerHTML='<div class="gal-count">找到 '+GAL.items.length+' 条公告记录（按批次倒序），点「查看图册」核对出厂设计。</div>'+
+      '<div class="gal-list">'+GAL.items.map(function(it){
+        return '<div class="gal-item">'+
+          '<div class="g-top"><span class="g-model">'+escapeHtml(it.model||q)+'</span>'+
+          (it.batch?'<span class="gal-badge">第'+escapeHtml(it.batch)+'批</span>':'')+'</div>'+
+          '<div class="g-name">'+escapeHtml(it.name||'')+'</div>'+
+          '<div class="g-sub">'+(it.publish_date?'发布 '+escapeHtml(it.publish_date):'')+
+          (it.bh?' · 编号 '+escapeHtml(it.bh):'')+'</div>'+
+          '<button type="button" class="btn sm" onclick="openGallery(\''+escapeHtml(it.bh)+'\')">查看图册</button>'+
+        '</div>';
+      }).join('')+'</div>'+
+      '<div class="gal-note">照片为公告申报图，用于核对实车外观与选装件；最终以工信部公告原页为准。</div>';
+  }catch(e){
+    box.innerHTML='<div class="ann-empty"><b>查询失败：</b>'+escapeHtml(e.message||'网络异常')+
+      '<br>请稍后重试，或检查网络连接。</div>';
+  }finally{if(btn)btn.disabled=false;}
+}
+
+function renderGalMeta(fields){
+  const box=document.getElementById('galMeta');
+  if(!fields.length){box.innerHTML='<div class="ann-empty">该公告未提供可读参数。</div>';return;}
+  box.innerHTML='<table>'+fields.map(function(f){
+    return '<tr><td>'+escapeHtml(f[0])+'</td><td>'+escapeHtml(f[1])+'</td></tr>';
+  }).join('')+'</table>';
+}
+
+function renderGalThumbs(images){
+  const box=document.getElementById('galThumbs');
+  box.innerHTML=images.map(function(im,i){
+    return '<img src="'+withShare(im.thumb||im.url)+'" data-i="'+i+'" onclick="galShow('+i+')" '+
+      'alt="'+escapeHtml(im.label||('公告照片'+(i+1)))+'">';
+  }).join('');
+}
+
+function galShow(i){
+  const imgs=(GAL.detail&&GAL.detail.images)||[];
+  if(!imgs.length)return;
+  const n=imgs.length;
+  i=((i%n)+n)%n;
+  GAL.idx=i;
+  const im=imgs[i];
+  const url=withShare(im.url);
+  const big=document.getElementById('galBig');
+  big.src=url;
+  big.alt=im.label||('公告照片'+(i+1));
+  document.getElementById('galCount').textContent=(i+1)+' / '+n;
+  document.querySelectorAll('#galThumbs img').forEach(function(el,k){
+    el.classList.toggle('on',k===i);
+  });
+  const save=document.getElementById('galSave');
+  save.href=url;
+  save.setAttribute('download','公告图_'+(GAL.model||'')+'_'+(i+1)+'.jpg');
+  document.getElementById('galPrev').disabled=n<2;
+  document.getElementById('galNext').disabled=n<2;
+}
+
+function galStep(d){galShow(GAL.idx+d);}
+
+async function openGallery(bh){
+  if(!bh)return;
+  const modal=document.getElementById('galModal');
+  modal.classList.add('show');
+  modal.setAttribute('aria-hidden','false');
+  document.body.style.overflow='hidden';
+  document.getElementById('galTitle').textContent='公告图册 · 加载中…';
+  document.getElementById('galMeta').innerHTML='<div class="ann-empty">正在读取公告详情…</div>';
+  document.getElementById('galThumbs').innerHTML='';
+  document.getElementById('galCount').textContent='';
+  document.getElementById('galNote').textContent='';
+  document.getElementById('galBig').removeAttribute('src');
+  try{
+    const r=await api('/api/announce/gallery/detail?bh='+encodeURIComponent(bh));
+    if(!r.ok)throw new Error(r.reason||'公告详情读取失败');
+    GAL.detail=r;
+    GAL.idx=0;
+    document.getElementById('galTitle').textContent=r.title||('公告 '+bh);
+    document.getElementById('galNote').innerHTML=escapeHtml(r.note||'')+
+      '<div style="margin-top:6px;">数据来源：'+escapeHtml(r.source||'公开公告数据')+'</div>';
+    const origin=document.getElementById('galOrigin');
+    origin.href=r.source_url||'#';
+    renderGalMeta(r.fields||[]);
+    renderGalThumbs(r.images||[]);
+    if(!r.images.length){
+      document.getElementById('galCount').textContent='无照片';
+      document.getElementById('galMeta').insertAdjacentHTML('afterbegin',
+        '<div class="ann-empty" style="margin-bottom:8px;">该公告未提供照片，参数仍可核对。</div>');
+      document.getElementById('galPrev').disabled=true;
+      document.getElementById('galNext').disabled=true;
+      return;
+    }
+    galShow(0);
+  }catch(e){
+    document.getElementById('galTitle').textContent='公告图册 · 读取失败';
+    document.getElementById('galMeta').innerHTML='<div class="ann-empty">'+escapeHtml(e.message||'读取失败')+
+      '<br>请关闭后重试，或到公告原页查看。</div>';
+  }
+}
+
+function closeGallery(){
+  const modal=document.getElementById('galModal');
+  if(!modal)return;
+  modal.classList.remove('show');
+  modal.setAttribute('aria-hidden','true');
+  document.getElementById('galBig').removeAttribute('src');
+  if(!document.getElementById('annLayer').classList.contains('show')){
+    document.body.style.overflow='';
+  }
+}
+
+// 图册内：键盘左右切换、Esc 关闭；手机端左右滑动
+document.addEventListener('keydown',function(e){
+  const modal=document.getElementById('galModal');
+  if(!modal||!modal.classList.contains('show'))return;
+  if(e.key==='Escape'){closeGallery();}
+  else if(e.key==='ArrowLeft'){galStep(-1);}
+  else if(e.key==='ArrowRight'){galStep(1);}
+});
+(function(){
+  let sx=0,sy=0;
+  const stage=document.getElementById('galStage');
+  if(!stage)return;
+  stage.addEventListener('touchstart',function(e){
+    if(e.touches.length!==1)return;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+  },{passive:true});
+  stage.addEventListener('touchend',function(e){
+    if(!e.changedTouches.length)return;
+    const dx=e.changedTouches[0].clientX-sx;
+    const dy=e.changedTouches[0].clientY-sy;
+    if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.4){galStep(dx>0?-1:1);}
+  },{passive:true});
+})();
+
+
+async function announceForVehicle(id){
+  try{
+    const v=await api('/api/vehicles/'+id);
+    document.querySelector('.tab[data-panel="form"]').click();
+    document.getElementById('annCard').scrollIntoView({behavior:'smooth',block:'center'});
+    await lookupAnnounce(v.brand_model||'',v.vin||'');
+  }catch(e){msg('查询失败：'+e.message,false);}
+}
+
+async function loadAnnStats(){
+  const el=document.getElementById('annStats');
+  if(!el)return;
+  try{
+    const r=await api('/api/announce/stats');
+    el.textContent='在线公告已接通工信部数据；本地公告库 '+r.count+' 条（可选，用于离线兜底）。';
+  }catch(e){el.textContent='公告库状态读取失败';}
+}
+
+async function importAnnounce(){
+  const input=document.getElementById('annFile');
+  const f=input.files&&input.files[0];
+  if(!f){msg('请先选择 CSV 文件',false);return;}
+  if(f.size>8*1024*1024){msg('文件超过 8MB，请拆分后分批导入',false);return;}
+  let text='';
+  try{text=await f.text();}catch(e){msg('文件读取失败，请确认是 UTF-8 编码的 CSV',false);return;}
+  try{
+    const r=await api('/api/announce/import',{method:'POST',body:{csv:text}});
+    msg('导入完成：新增 '+r.inserted+' 条，更新 '+r.updated+' 条，跳过 '+r.skipped+' 条，共 '+r.total+' 条',true);
+    input.value='';
+    await loadAnnStats();
+  }catch(e){msg('导入失败：'+e.message,false);}
+}
+
+async function downloadAnnTemplate(){
+  try{
+    const r=await api('/api/announce/template');
+    const blob=new Blob(['\ufeff'+r.content],{type:'text/csv;charset=utf-8'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=r.filename;
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+    msg('模板已下载，请按表头填写后导入',true);
+  }catch(e){msg('模板下载失败：'+e.message,false);}
+}
+
+async function clearAnnounce(){
+  if(!confirm('确认清空公告库？该操作不可撤销。'))return;
+  try{
+    const r=await api('/api/announce/clear',{method:'POST'});
+    msg('已清空 '+r.deleted+' 条公告数据',true);
+    await loadAnnStats();
+  }catch(e){msg('清空失败：'+e.message,false);}
+}
+
+function resetForm(keepContact){
+  // 连续录入时保留介绍人与电话，少打字；点「清空」则全部重置
+  const keep={introducer:annField('introducer'),phone:annField('phone')};
+  document.getElementById('vForm').reset();
+  if(keepContact){
+    const i=document.querySelector('[name="introducer"]');if(i)i.value=keep.introducer;
+    const t=document.querySelector('[name="phone"]');if(t)t.value=keep.phone;
+  }
+  document.getElementById('editId').value='';
+  document.getElementById('airAxlesBox').classList.add('hidden');
+  document.getElementById('tailMassBox').classList.add('hidden');
+  document.getElementById('createdAt').value=nowBeijing();
+  document.getElementById('formTitle').textContent='新增车辆信息';
+  document.getElementById('submitBtn').textContent='提交录入';
+  // 清空 OCR 状态
+  OCR_BASE64='';
+  const prev=document.getElementById('ocrPreview');if(prev){prev.src='';prev.style.display='none';}
+  document.getElementById('ocrRecogBtn').style.display='none';
+  document.getElementById('ocrStatusText').textContent='';
+  document.getElementById('ocrReview').style.display='none';
+  const annBox=document.getElementById('annResult');
+  if(annBox){annBox.style.display='none';annBox.innerHTML='';ANN_MATCHES=[];}
+  const galBox=document.getElementById('galResult');
+  if(galBox){galBox.style.display='none';galBox.innerHTML='';}
+  const galQ=document.getElementById('galQuery');
+  if(galQ)galQ.value='';
+  GAL.items=[];GAL.detail=null;GAL.idx=0;GAL.model='';
+  ['veccVin','veccEngine','quickQuery','annQuery'].forEach(function(id){
+    const el=document.getElementById(id);if(el)el.value='';
+  });
+  const specBox=document.getElementById('specResult');
+  if(specBox){specBox.style.display='none';specBox.innerHTML='';}
+  const veccBox=document.getElementById('veccResult');
+  if(veccBox)veccBox.innerHTML='';
+  SPEC=null;SPEC_LAST_FILL={};VECC_CACHE=null;VECC_LAST='';
+  document.getElementById('annResult').innerHTML='';
+  document.querySelectorAll('.filling').forEach(el=>el.classList.remove('filling'));
+  Object.keys(FIELD_SRC).forEach(k=>delete FIELD_SRC[k]);
+  document.querySelectorAll('[data-src]').forEach(el=>{
+    el.removeAttribute('data-src');el.removeAttribute('title');
+  });
+  updateAnnSpecCount();
+}
+
+// ---- 少打字：自动大写、去空格、型号失焦自动查公告 ----
+(function(){
+  const tidy=(name)=>{
+    const el=document.querySelector('[name="'+name+'"]');
+    if(!el)return;
+    el.addEventListener('blur',()=>{
+      const v=(el.value||'').replace(/\s+/g,'').toUpperCase();
+      if(v!==el.value)el.value=v;
+    });
+  };
+  ['plate_number','vin','engine_number','brand_model'].forEach(tidy);
+  ['vin','engine_number'].forEach(function(name){
+    const el=document.querySelector('[name="'+name+'"]');
+    if(el)el.addEventListener('blur',function(){syncVeccFromForm(true);});
+  });
+
+  // 填完品牌型号自动调阅公告（3 字以上，且不与上次重复）
+  const bm=document.querySelector('[name="brand_model"]');
+  if(bm){
+    let lastQ='',timer=null;
+    bm.addEventListener('blur',()=>{
+      const q=(bm.value||'').trim();
+      if(q.length<3||q===lastQ)return;
+      lastQ=q;
+      const annQ=document.getElementById('annQuery');
+      if(annQ&&!annQ.value)annQ.value=q;
+      const galQ=document.getElementById('galQuery');
+      if(galQ&&(!galQ.value||galQ.value===GAL.model))galQ.value=galModelFromForm();
+      const quick=document.getElementById('quickQuery');
+      if(quick&&!quick.value)quick.value=galModelFromForm();
+      clearTimeout(timer);
+      timer=setTimeout(()=>{lookupAnnounce(q,'',1,true);},400);
+    });
+  }
+})();
+
+document.getElementById('vForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const id=document.getElementById('editId').value;
+  const p={};
+  TEXT_FIELDS.forEach(f=>{const el=document.querySelector(`[name="${f}"]`);if(el)p[f]=el.value;});
+  BOOL_FIELDS.forEach(f=>{const el=document.querySelector(`[name="${f}"]`);if(el)p[f]=el.value==='1';});
+  p.air_suspension_axles=[...document.querySelectorAll('#airAxles input:checked')].map(c=>c.value).join(',');
+  try{
+    if(id)await api('/api/vehicles/'+id,{method:'PUT',body:p});
+    else await api('/api/vehicles',{method:'POST',body:p});
+    msg(id?'修改成功':'录入成功，可继续录入下一辆',true);
+    resetForm(!id);await loadVehicles();await loadRanking();
+    const plate=document.querySelector('[name="plate_number"]');
+    if(plate&&!id){plate.focus();}
+    refreshStatsIfVisible();
+  }catch(err){msg('操作失败：'+err.message,false);}
+});
+
+async function delVehicle(id){
+  if(!confirm('确认删除该记录？不可撤销。'))return;
+  try{await api('/api/vehicles/'+id,{method:'DELETE'});msg('删除成功',true);await loadVehicles();refreshStatsIfVisible();}
+  catch(e){msg('删除失败：'+e.message,false);}
+}
+
+// ---- 管理后台 ----
+async function loadStations(){
+  const list=await api('/api/stations');
+  const tb=document.getElementById('stationBody');tb.innerHTML='';
+  list.forEach(s=>{const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${s.id}</td><td>${s.name}</td><td>${s.created_at||'-'}</td>
+      <td><button class="btn sm danger" onclick="delStation(${s.id})">删除</button></td>`;
+    tb.appendChild(tr);});
+  const sel=document.getElementById('personStation');const cur=sel.value;
+  sel.innerHTML=list.map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  if(cur)sel.value=cur;
+  // 数据列表与看板的检测站筛选（仅管理员可见）
+  ['listStation','dashStation'].forEach(id=>{
+    const box=document.getElementById(id);
+    if(!box)return;
+    const keep=box.value;
+    box.innerHTML='<option value="">全部检测站</option>'+
+      list.map(s=>`<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('');
+    if(keep)box.value=keep;
+  });
+}
+async function addStation(){
+  const name=document.getElementById('newStation').value.trim();
+  if(!name){msg('请输入检测站名称',false);return;}
+  try{await api('/api/stations',{method:'POST',body:{name}});document.getElementById('newStation').value='';msg('添加成功',true);await loadStations();}
+  catch(e){msg(e.message,false);}
+}
+async function delStation(id){
+  if(!confirm('删除检测站？该站员工将失去站点分配。'))return;
+  try{await api('/api/stations/'+id,{method:'DELETE'});msg('已删除',true);await loadStations();await loadPersons();}
+  catch(e){msg(e.message,false);}
+}
+async function loadPersons(){
+  let list=[];
+  try{list=await api('/api/persons');}catch(e){return;}
+  const tb=document.getElementById('personBody');if(!tb)return;
+  tb.innerHTML='';
+  const isSuper=ME&&ME.permissions&&ME.permissions.manage_stations;
+  if(!list.length){
+    tb.innerHTML='<tr><td colspan="6" style="text-align:center;padding:22px;color:#6b7688;">暂无人员</td></tr>';
+    return;
+  }
+  list.forEach(p=>{
+    const tr=document.createElement('tr');
+    const ps=p.has_password?'<span class="badge y">已设置</span>':'<span class="badge n">未设置</span>';
+    const isAdminRole=(p.role==='admin'||p.name==='刘子才');
+    const isMe=ME&&p.id===ME.id;
+    let roleHtml='';
+    if(isAdminRole)roleHtml='<span class="badge" style="background:#eef2ff;color:#4338ca;">超级管理员</span>';
+    else if(p.role==='station_admin')roleHtml='<span class="badge" style="background:#ecfdf5;color:#047857;">检测站管理员</span>';
+    else roleHtml='<span class="badge n">录入员</span>';
+
+    let ops='';
+    if(!isAdminRole&&!isMe){
+      if(p.role==='station_admin')
+        ops+='<button class="btn sm sec" onclick="setRole('+p.id+',\'staff\',\''+escapeHtml(p.name)+'\')">设为录入员</button> ';
+      else
+        ops+='<button class="btn sm" onclick="setRole('+p.id+',\'station_admin\',\''+escapeHtml(p.name)+'\')">设为站长</button> ';
+      ops+='<button class="btn sm sec" onclick="changePwd('+p.id+',\''+escapeHtml(p.name)+'\')">改密码</button> ';
+      ops+='<button class="btn sm danger" onclick="delPerson('+p.id+')">删除</button>';
+    }else if(isMe){
+      ops='<span class="hint" style="color:#6b7688;">当前登录</span>';
+    }else{
+      ops='<span class="hint" style="color:#6b7688;">不可操作</span>';
+    }
+
+    const stationText=isAdminRole?'<span class="hint" style="color:#6b7688">全部检测站</span>'
+      :(p.station_name?escapeHtml(p.station_name):'<span style="color:#dc2626">未分配</span>');
+    tr.innerHTML='<td>'+p.id+'</td><td>'+escapeHtml(p.name)+'</td><td>'+roleHtml+'</td>'+
+      '<td>'+stationText+'</td>'+
+      '<td>'+ps+'</td><td>'+ops+'</td>';
+    tb.appendChild(tr);
+  });
+}
+
+async function setRole(id,role,name){
+  const label=role==='station_admin'?'检测站管理员':'录入员';
+  if(!confirm('确认把「'+name+'」设为'+label+'？'))return;
+  try{
+    await api('/api/persons/'+id,{method:'PUT',body:{role:role}});
+    msg('已设为'+label,true);
+    await loadPersons();
+  }catch(e){msg('设置失败：'+e.message,false);}
+}
+
+async function addPerson(){
+  const name=document.getElementById('newPerson').value.trim();
+  const pwd=document.getElementById('newPersonPwd').value;
+  const roleEl=document.getElementById('newPersonRole');
+  const role=roleEl?roleEl.value:'staff';
+  const stationEl=document.getElementById('personStation');
+  const needStation=ME&&ME.permissions&&ME.permissions.manage_stations;
+  const station_id=stationEl?stationEl.value:'';
+  if(!name||!pwd){msg('请填写姓名和登录密码',false);return;}
+  if(pwd.length<4){msg('密码至少 4 位',false);return;}
+  if(needStation&&!station_id){msg('请选择检测站',false);return;}
+  const body={name,password:pwd,role};
+  if(needStation)body.station_id=Number(station_id);
+  try{
+    const r=await api('/api/persons',{method:'POST',body});
+    document.getElementById('newPerson').value='';
+    document.getElementById('newPersonPwd').value='';
+    msg('已添加「'+r.name+'」（'+(r.role==='station_admin'?'检测站管理员':'录入员')+'），对方可用姓名+密码登录',true);
+    await loadPersons();
+  }catch(e){msg(e.message,false);}
+}
+
+async function bootstrapAdmins(){
+  if(!confirm('将每个还没有管理员的检测站，把最早加入的员工提升为「检测站管理员」。已有管理员的站不受影响。继续？'))return;
+  try{
+    const r=await api('/api/persons/bootstrap-station-admins',{method:'POST'});
+    const p=(r.promoted||[]).map(x=>x.station+'：'+x.name).join('；');
+    const s=(r.skipped||[]).map(x=>x.station+'（'+x.reason+'）').join('；');
+    msg('已设置 '+((r.promoted||[]).length)+' 个站长'+(p?'：'+p:'')+(s?'。未处理：'+s:''),true);
+    await loadPersons();
+  }catch(e){msg('初始化失败：'+e.message,false);}
+}
+
+async function changePwd(id,name){
+  const pwd=prompt('为「'+name+'」设置新密码：');
+  if(!pwd)return;
+  try{await api('/api/persons/'+id+'/password',{method:'POST',body:{password:pwd}});
+    msg('密码已修改',true);await loadPersons();}
+  catch(e){msg(e.message,false);}
+}
+async function delPerson(id){
+  if(!confirm('删除该访问人的访问权限？其会话将立即失效。'))return;
+  try{await api('/api/persons/'+id,{method:'DELETE'});msg('权限已删除',true);await loadPersons();}
+  catch(e){msg(e.message,false);}
+}
+async function loadConfig(){
+  const c=await api('/api/config');
+  document.getElementById('cfgOwner').value=c.github_owner||'';
+  document.getElementById('cfgRepo').value=c.github_repo||'';
+  document.getElementById('cfgBranch').value=c.github_branch||'main';
+  document.getElementById('syncStatus').textContent=c.github_token_set?'令牌已配置':'令牌未配置';
+  document.getElementById('cfgOcrSid').placeholder=c.ocr_secret_id_set?'已配置，留空不修改':'未配置';
+  document.getElementById('cfgOcrSkey').placeholder=c.ocr_secret_key_set?'已配置，留空不修改':'未配置';
+  document.getElementById('cfgOcrRegion').value=c.ocr_region||'ap-guangzhou';
+  document.getElementById('cfgOcrProvider').value=c.ocr_provider||'auto';
+  document.getElementById('cfgBaiduKey').placeholder=c.baidu_api_key_set?'已配置，留空不修改':'未配置';
+  document.getElementById('cfgBaiduSkey').placeholder=c.baidu_secret_key_set?'已配置，留空不修改':'未配置';
+  document.getElementById('cfgTencentQuota').value=(c.tencent_free_quota===undefined?1000:c.tencent_free_quota);
+  document.getElementById('cfgBaiduQuota').value=(c.baidu_free_quota===undefined?2000:c.baidu_free_quota);
+  const u=c.ocr_usage||{};
+  const tq=c.tencent_free_quota===undefined?1000:c.tencent_free_quota;
+  const bq=c.baidu_free_quota===undefined?2000:c.baidu_free_quota;
+  const parts=[];
+  if(c.ocr_secret_id_set&&c.ocr_secret_key_set)parts.push('腾讯 '+ (u.tencent||0)+'/'+tq+' 次');
+  if(c.baidu_api_key_set&&c.baidu_secret_key_set)parts.push('百度 '+ (u.baidu||0)+'/'+bq+' 次');
+  document.getElementById('ocrCfgStatus').textContent=parts.length
+    ? ('本月已用：'+parts.join('，')+'。通道模式：'+(c.ocr_provider==='tencent'?'仅腾讯云':c.ocr_provider==='baidu'?'仅百度':'自动切换'))
+    : 'OCR 密钥未配置，请在上方填写腾讯云或百度智能云密钥';
+}
+async function saveOcrConfig(){
+  const p={ocr_region:document.getElementById('cfgOcrRegion').value.trim()||'ap-guangzhou',
+    ocr_provider:document.getElementById('cfgOcrProvider').value};
+  const sid=document.getElementById('cfgOcrSid').value.trim();
+  const skey=document.getElementById('cfgOcrSkey').value.trim();
+  const bkey=document.getElementById('cfgBaiduKey').value.trim();
+  const bsec=document.getElementById('cfgBaiduSkey').value.trim();
+  if(sid)p.ocr_secret_id=sid;
+  if(skey)p.ocr_secret_key=skey;
+  if(bkey)p.baidu_api_key=bkey;
+  if(bsec)p.baidu_secret_key=bsec;
+  const tq=document.getElementById('cfgTencentQuota').value.trim();
+  const bq=document.getElementById('cfgBaiduQuota').value.trim();
+  if(tq!=='')p.tencent_free_quota=tq;
+  if(bq!=='')p.baidu_free_quota=bq;
+  try{await api('/api/config',{method:'POST',body:p});
+    document.getElementById('cfgOcrSid').value='';document.getElementById('cfgOcrSkey').value='';
+    document.getElementById('cfgBaiduKey').value='';document.getElementById('cfgBaiduSkey').value='';
+    msg('OCR 设置已保存',true);await loadConfig();}
+  catch(e){msg(e.message,false);}
+}
+async function testBaidu(){
+  try{
+    const r=await api('/api/ocr/test',{method:'POST',body:{provider:'baidu'}});
+    msg(r.message,!!r.ok);
+  }catch(e){msg(e.message,false);}
+}
+async function saveConfig(){
+  const p={github_owner:document.getElementById('cfgOwner').value.trim(),
+    github_repo:document.getElementById('cfgRepo').value.trim(),
+    github_branch:document.getElementById('cfgBranch').value.trim()||'main'};
+  const t=document.getElementById('cfgToken').value.trim();if(t)p.github_token=t;
+  try{await api('/api/config',{method:'POST',body:p});document.getElementById('cfgToken').value='';msg('设置已保存',true);await loadConfig();}
+  catch(e){msg(e.message,false);}
+}
+async function pushSync(){
+  try{const r=await api('/api/sync/push',{method:'POST'});msg('推送成功，共'+r.count+'条',true);}
+  catch(e){msg('推送失败：'+e.message,false);}
+}
+async function pullSync(){
+  if(!confirm('拉取将覆盖本地全部数据，确认？'))return;
+  try{const r=await api('/api/sync/pull',{method:'POST'});msg('拉取成功，共'+r.count+'条',true);await loadVehicles();}
+  catch(e){msg('拉取失败：'+e.message,false);}
+}
+
+// ---- 意见专栏：站内即时沟通 ----
+const FB={meta:null,threads:[],current:null,lastId:0,poll:null,unreadPoll:null,loading:false};
+
+function fmtTime(s){
+  if(!s)return '';
+  // 后端统一存北京时间 YYYY-MM-DD HH:mm:ss，列表只显示到分钟
+  return s.length>=16?s.slice(5,16):s;
+}
+
+async function loadFeedbackMeta(){
+  try{
+    const m=await api('/api/feedback/meta');
+    FB.meta=m;
+    renderFbContact(m.contact||{});
+    const sel=document.getElementById('fbNewCategory');
+    if(sel&&!sel.options.length){
+      sel.innerHTML=(m.categories||['意见建议']).map(c=>'<option>'+escapeHtml(c)+'</option>').join('');
+    }
+    setFbBadge(m.unread||0);
+    document.getElementById('fbListTitle').textContent=m.is_admin?'全部意见（超级管理员）':'我的意见';
+  }catch(e){}
+}
+
+function renderFbContact(c){
+  const box=document.getElementById('fbContact');
+  if(!box)return;
+  const items=[
+    ['微信',c.wechat],['QQ',c.qq],['邮箱',c.email]
+  ].filter(x=>x[1]);
+  box.innerHTML=items.map(function([label,val]){
+    return '<div class="item"><span>'+label+'：</span><b>'+escapeHtml(val)+'</b>'+
+      '<button type="button" onclick="copyText(\''+escapeHtml(val)+'\')">复制</button></div>';
+  }).join('')+
+  '<div class="item"><span>管理员：</span><b>'+escapeHtml(c.admin||'刘子才')+'</b></div>';
+}
+
+function setFbBadge(n){
+  const b=document.getElementById('fbBadge');
+  if(!b)return;
+  if(n>0){b.textContent=n>99?'99+':n;b.classList.remove('hidden');}
+  else{b.classList.add('hidden');b.textContent='0';}
+}
+
+function onFeedbackTab(){
+  loadFeedbackMeta();
+  loadThreads();
+  if(FB.current)openThread(FB.current,true);
+}
+
+async function loadThreads(){
+  const box=document.getElementById('fbList');
+  if(!box)return;
+  try{
+    const r=await api('/api/feedback/threads');
+    FB.threads=r.items||[];
+    FB.isAdmin=!!r.is_admin;
+    setFbBadge(r.unread||0);
+    renderThreads();
+  }catch(e){
+    box.innerHTML='<div class="fb-empty">加载失败：'+escapeHtml(e.message)+'</div>';
+  }
+}
+
+function renderThreads(){
+  const box=document.getElementById('fbList');
+  if(!FB.threads.length){
+    box.innerHTML='<div class="fb-empty">还没有意见记录。<br>点右上角「+ 提意见」写下第一条。</div>';
+    return;
+  }
+  box.innerHTML=FB.threads.map(function(t){
+    const active=FB.current===t.id?' active':'';
+    const badge=t.unread>0?'<span class="fb-badge">'+t.unread+'</span>':'';
+    const who=FB.isAdmin?(t.person_name||'匿名'):(t.category||'');
+    const st=t.status==='closed'?' · 已结单':'';
+    return '<div class="fb-item'+active+'" onclick="openThread('+t.id+')">'+
+      '<div class="t"><span>'+escapeHtml(t.title||'（无主题）')+'</span>'+badge+'</div>'+
+      '<div class="s">'+escapeHtml(t.last_body||'')+'</div>'+
+      '<div class="meta"><span>'+escapeHtml(who)+st+'</span><span>'+escapeHtml(fmtTime(t.last_at||t.created_at))+'</span></div>'+
+    '</div>';
+  }).join('');
+}
+
+async function openThread(id,quiet){
+  stopThreadPoll();
+  FB.current=id;FB.lastId=0;
+  document.getElementById('fbChatHead').innerHTML='加载中…';
+  document.getElementById('fbMessages').innerHTML='<div class="fb-empty">正在读取消息…</div>';
+  try{
+    const r=await api('/api/feedback/threads/'+id+'?after=0');
+    FB.thread=r.thread;FB.isAdmin=!!r.is_admin;
+    FB.lastId=(r.messages||[]).length?r.messages[r.messages.length-1].id:0;
+    renderThreadHead();
+    const box=document.getElementById('fbMessages');
+    box.innerHTML='';
+    (r.messages||[]).forEach(m=>appendMessage(m,!!(ME&&m.sender_id===ME.id)));
+    box.scrollTop=box.scrollHeight;
+    document.getElementById('fbComposer').classList.remove('hidden');
+    setFbBadge(r.unread||0);
+    const t=FB.threads.find(x=>x.id===id);if(t)t.unread=0;
+    renderThreads();
+    if(!quiet)document.getElementById('fbInput').focus();
+    startThreadPoll();
+  }catch(e){
+    document.getElementById('fbMessages').innerHTML='<div class="fb-empty">读取失败：'+escapeHtml(e.message)+'</div>';
+  }
+}
+
+function renderThreadHead(){
+  const t=FB.thread||{};
+  const head=document.getElementById('fbChatHead');
+  const closeBtn=FB.isAdmin?('<button type="button" class="btn sm sec" onclick="toggleThreadClose()">'+(t.status==='closed'?'重新打开':'结单')+'</button>'):'';
+  head.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;">'+
+    '<span>'+escapeHtml(t.title||'意见')+'</span>'+
+    '<span style="display:flex;gap:6px;align-items:center;">'+
+      '<span class="hint" style="font-weight:400;">'+escapeHtml((t.person_name||'')+(t.station_name?' · '+t.station_name:'')+(t.category?' · '+t.category:''))+'</span>'+
+      closeBtn+'</span></div>';
+}
+
+function appendMessage(m,mine){
+  const box=document.getElementById('fbMessages');
+  const div=document.createElement('div');
+  div.className='fb-msg'+(mine?' mine':'');
+  div.innerHTML='<div class="who">'+escapeHtml((m.sender_name||'')+(m.sender_role==='admin'?'（管理员）':''))+'</div>'+
+    escapeHtml(m.body||'').replace(/\n/g,'<br>')+
+    '<div class="ts">'+escapeHtml(fmtTime(m.created_at))+'</div>';
+  box.appendChild(div);
+}
+
+function startThreadPoll(){
+  // 长轮询：服务端最多挂 20 秒，有新消息立即返回，对方一发这边就到
+  FB.gen=(FB.gen||0)+1;
+  clearTimeout(FB.poll);
+  pollThread(FB.gen);
+}
+
+function stopThreadPoll(){
+  FB.gen=(FB.gen||0)+1;
+  clearTimeout(FB.poll);
+}
+
+async function pollThread(gen){
+  if(gen!==FB.gen||!FB.current)return;
+  const panel=document.getElementById('panel-feedback');
+  if(!panel||!panel.classList.contains('active')){
+    FB.poll=setTimeout(function(){pollThread(gen);},1500);
+    return;
+  }
+  if(FB.loading){
+    FB.poll=setTimeout(function(){pollThread(gen);},500);
+    return;
+  }
+  const tid=FB.current;
+  FB.loading=true;
+  try{
+    const r=await api('/api/feedback/threads/'+tid+'?after='+FB.lastId+'&wait=20');
+    if(gen!==FB.gen)return;
+    const msgs=r.messages||[];
+    if(msgs.length){
+      const box=document.getElementById('fbMessages');
+      const atBottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+      msgs.forEach(m=>{appendMessage(m,!!(ME&&m.sender_id===ME.id));FB.lastId=m.id;});
+      if(atBottom)box.scrollTop=box.scrollHeight;
+      // 用户正看着该会话，立即标记已读，避免角标越积越多
+      try{
+        const rd=await api('/api/feedback/threads/'+tid+'/read',{method:'POST'});
+        setFbBadge(rd.unread||0);
+        const t=FB.threads.find(x=>x.id===tid);if(t)t.unread=0;
+        renderThreads();
+      }catch(e){}
+    }
+    renderTyping(r.typing);
+    if(r.thread){FB.thread=r.thread;renderThreadHead();}
+    setFbBadge(r.unread||0);
+  }catch(e){
+    // 断网或服务重启：退到 2 秒后再试，不刷屏报错
+  }
+  finally{
+    FB.loading=false;
+    if(gen===FB.gen)FB.poll=setTimeout(function(){pollThread(gen);},220);
+  }
+}
+
+function renderTyping(names){
+  const el=document.getElementById('fbTyping');
+  if(!el)return;
+  el.textContent=(names&&names.length)?(names.join('、')+' 正在输入…'):'';
+}
+
+let FB_LAST_TYPING=0;
+function fbTyping(){
+  if(!FB.current)return;
+  const now=Date.now();
+  if(now-FB_LAST_TYPING<2500)return;
+  FB_LAST_TYPING=now;
+  api('/api/feedback/typing',{method:'POST',body:{thread_id:FB.current}}).catch(function(){});
+}
+
+async function sendFeedback(){
+  if(!FB.current){msg('请先选择或新建一条意见',false);return;}
+  const input=document.getElementById('fbInput');
+  const body=(input.value||'').trim();
+  if(!body){msg('请输入内容',false);return;}
+  const btn=document.getElementById('fbSendBtn');
+  if(btn)btn.disabled=true;
+  try{
+    const r=await api('/api/feedback/threads/'+FB.current+'/messages',{method:'POST',body:{body:body}});
+    input.value='';
+    if(r.message){appendMessage(r.message,true);FB.lastId=r.message.id;}
+    const box=document.getElementById('fbMessages');box.scrollTop=box.scrollHeight;
+    if(r.thread)FB.thread=r.thread;
+    renderThreads();
+  }catch(e){msg('发送失败：'+e.message,false);}
+  finally{if(btn)btn.disabled=false;}
+}
+
+function openNewThread(){
+  document.getElementById('fbNewTitle').value='';
+  document.getElementById('fbNewContent').value='';
+  document.getElementById('fbNewContact').value='';
+  document.getElementById('fbModal').classList.add('show');
+  setTimeout(()=>document.getElementById('fbNewTitle').focus(),50);
+}
+
+function closeNewThread(){document.getElementById('fbModal').classList.remove('show');}
+
+async function submitThread(){
+  const title=document.getElementById('fbNewTitle').value.trim();
+  const content=document.getElementById('fbNewContent').value.trim();
+  const category=document.getElementById('fbNewCategory').value;
+  const contact=document.getElementById('fbNewContact').value.trim();
+  if(!content){msg('请填写具体内容',false);return;}
+  const btn=document.getElementById('fbNewSubmit');
+  if(btn)btn.disabled=true;
+  try{
+    const r=await api('/api/feedback/threads',{method:'POST',
+      body:{title:title,content:content,category:category,contact:contact}});
+    closeNewThread();
+    msg('已提交，刘子才会在站内回复',true);
+    await loadThreads();
+    if(r.thread&&r.thread.id)openThread(r.thread.id);
+  }catch(e){msg('提交失败：'+e.message,false);}
+  finally{if(btn)btn.disabled=false;}
+}
+
+async function toggleThreadClose(){
+  if(!FB.thread)return;
+  const closed=FB.thread.status!=='closed';
+  try{
+    const r=await api('/api/feedback/threads/'+FB.thread.id+'/close',{method:'POST',body:{closed:closed}});
+    FB.thread=r.thread;renderThreadHead();await loadThreads();
+    msg(closed?'已结单':'已重新打开',true);
+  }catch(e){msg(e.message,false);}
+}
+
+// 未读角标：不打开专栏时也保持更新，30 秒一次，开销很小
+setInterval(async function(){
+  if(!TOKEN)return;
+  try{
+    const r=await api('/api/feedback/unread');
+    setFbBadge(r.unread||0);
+  }catch(e){}
+},30000);
+
+// 随车清单：VIN / 发动机号输入后自动同步并查询
+(function(){
+  const vin=document.getElementById('veccVin');
+  const eng=document.getElementById('veccEngine');
+  if(!vin||!eng)return;
+  [vin,eng].forEach(el=>{
+    el.addEventListener('input',function(){
+      const v=el.value.toUpperCase().replace(/[^0-9A-Z]/g,'');
+      if(el===vin&&v!==el.value)el.value=v;
+      veccAutoQuery();
+    });
+    el.addEventListener('blur',veccAutoQuery);
+  });
+})();
+
+document.getElementById('loginName').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('loginPwd').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('loginName').addEventListener('input',e=>{
+  document.getElementById('firstTip').style.display=(e.target.value.trim()==='刘子才')?'block':'none';
+});
+resetForm();
+autoLogin();
+</script>
+</body>
+</html>
