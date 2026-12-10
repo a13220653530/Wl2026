@@ -482,6 +482,20 @@ def _from_library(rec: Dict[str, Any], q: str, raw: str) -> Dict[str, Any]:
     )
 
 
+def invalidate(model: str) -> None:
+    """本地库改动（补录/删除/导入）后清掉内存缓存，避免查到已删的记录。"""
+    key = gallery.normalize_model(model or "")
+    if not key:
+        return
+    with _LOCK:
+        _CACHE.pop(key, None)
+
+
+def clear_cache() -> None:
+    with _LOCK:
+        _CACHE.clear()
+
+
 def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
     raw = (model or "").strip()
     q = gallery.normalize_model(raw)

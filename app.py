@@ -646,9 +646,11 @@ def api_announce_manual(payload: dict, authorization: Optional[str] = Header(Non
     if not model:
         raise HTTPException(status_code=400, detail="请先填写公告型号")
     try:
-        return spec.save_manual(model, payload.get("fill") or {}, by=sess.get("name", ""),
-                                vehicle_name=payload.get("vehicle_name") or "",
-                                brand=payload.get("brand") or "")
+        out = spec.save_manual(model, payload.get("fill") or {}, by=sess.get("name", ""),
+                               vehicle_name=payload.get("vehicle_name") or "",
+                               brand=payload.get("brand") or "")
+        spec.invalidate(model)
+        return out
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -678,7 +680,9 @@ def api_announce_library_import(payload: dict, authorization: Optional[str] = He
         raise HTTPException(status_code=400, detail="没有可导入的数据")
     if len(rows) > 20000:
         raise HTTPException(status_code=400, detail="单次最多导入 2 万行")
-    return annlib.import_rows(rows, by=sess.get("name", ""))
+    out = annlib.import_rows(rows, by=sess.get("name", ""))
+    spec.clear_cache()
+    return out
 
 
 @app.delete("/api/announce/library/{model}")
@@ -687,6 +691,7 @@ def api_announce_library_delete(model: str, authorization: Optional[str] = Heade
     n = annlib.remove(model)
     if not n:
         raise HTTPException(status_code=404, detail="公告库里没有该型号")
+    spec.invalidate(model)
     return {"ok": True, "deleted": n}
 
 
