@@ -352,6 +352,15 @@
   .vin-note{background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:9px 11px;
     font-size:12px;line-height:1.8;margin-top:8px;}
   .vin-note b{color:#1e3a8a;}
+  /* 手机端品牌清单：五列放不下，隐藏批次/日期，只留型号、名称、按钮 */
+  @media(max-width:640px){
+    .brand-table th:nth-child(3),.brand-table td:nth-child(3),
+    .brand-table th:nth-child(4),.brand-table td:nth-child(4){display:none;}
+    .brand-table td{font-size:12px;line-height:1.5;word-break:break-word;}
+    .brand-table td:nth-child(2){min-width:110px;}
+    .brand-table .mini-fill{padding:4px 8px;font-size:11.5px;white-space:nowrap;}
+    #specResult .spec-head{flex-wrap:wrap;gap:6px;}
+  }
   .fb-typing{height:15px;font-size:11.5px;color:#64748b;padding:0 4px;}
   .ann-lib{margin-top:12px;border:1px solid var(--border);border-radius:8px;background:#fff;}
   .ann-lib summary{cursor:pointer;padding:9px 12px;font-size:12.5px;font-weight:600;color:#1e3a8a;
@@ -603,7 +612,7 @@
         <div class="qb-row">
           <span class="qb-tag">公告查询</span>
           <input type="text" id="quickQuery" autocomplete="off"
-                 placeholder="输入公告型号 / 品牌 / 生产企业，如 SQR6490CHEVT292"
+                 placeholder="输入公告型号，或只输中文品牌（如 别克牌、欧曼牌）"
                  onkeydown="if(event.key==='Enter'){event.preventDefault();quickSearch();}">
           <button type="button" class="btn" id="quickBtn" onclick="quickSearch()">查出厂参数</button>
           <button type="button" class="btn sec" id="quickSpecBtn" onclick="useFormModel()">用表单型号</button>
@@ -643,11 +652,16 @@
           </div>
           <!-- 公告查询：出厂参数 + 公告照片（一次查询全部带出） -->
           <div class="card ann-card" id="annCard">
-            <h2>公告查询 · 出厂参数与照片<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">工信部公告公开数据</span></h2>
+            <h2>公告查询 · 出厂参数与照片<span class="hint" style="font-weight:400;font-size:12px;margin-left:8px;">人人佰服机动车公告查询系统（免验证码）</span></h2>
             <div class="ann-row">
-              <div class="f" style="flex:1;min-width:190px;">
-                <label>公告型号 / 品牌 / 生产企业</label>
-                <input type="text" id="annQuery" placeholder="如 SGM7151、SQR6490CHEVT292、朗逸" autocomplete="off"
+              <div class="f" style="flex:1;min-width:180px;">
+                <label>公告型号</label>
+                <input type="text" id="annQuery" placeholder="如 SGM7151LAAA、SQR6490CHEVT292" autocomplete="off"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();searchSpec();}">
+              </div>
+              <div class="f" style="flex:0 1 150px;min-width:130px;">
+                <label>中文品牌（选填，查不到时兜底）</label>
+                <input type="text" id="annBrand" placeholder="如 别克牌、解放牌" autocomplete="off"
                        onkeydown="if(event.key==='Enter'){event.preventDefault();searchSpec();}">
               </div>
               <div class="f" style="min-width:118px;">
@@ -965,7 +979,7 @@
       </div>
     </div>
 
-    <div class="foot">开发者：<b>刘子才</b> · 车辆信息协作录入系统 · v6.6</div>
+    <div class="foot">开发者：<b>刘子才</b> · 车辆信息协作录入系统 · v6.7</div>
   </div>
 </div>
 
@@ -1699,6 +1713,12 @@ document.addEventListener('input',function(e){
   markField(el,'manual');
 });
 
+function brandFromBrandModel(text){
+  // 「别克牌SGM6475DAA1」→ 别克牌：取开头连续汉字加「牌」，没有「牌」字就返回空
+  const m=String(text||'').match(/^[\u4e00-\u9fa5]{1,8}牌/);
+  return m?m[0]:'';
+}
+
 function modelFromBrandModel(text){
   // 「别克牌SGM6475DAA1」→ SGM6475DAA1：取最长的一段字母数字，汉字品牌名自然被排除
   const s=String(text||'').toUpperCase().replace(/[^0-9A-Z\-]/g,' ');
@@ -1733,10 +1753,14 @@ async function runOCR(){
     syncVeccFromForm(true);
     // 识别出品牌型号后顺手查公告：参数一次性带出，用户不用再点一次
     const bmEl=document.querySelector('#vForm [name="brand_model"]');
-    const model=modelFromBrandModel(bmEl?bmEl.value:'');
+    const bmText=bmEl?bmEl.value:'';
+    const model=modelFromBrandModel(bmText);
+    const brand=brandFromBrandModel(bmText);
+    const q=document.getElementById('annQuery');
+    const be=document.getElementById('annBrand');
+    if(model&&q)q.value=model;
+    if(brand&&be)be.value=brand;
     if(model){
-      const q=document.getElementById('annQuery');
-      if(q)q.value=model;
       setTimeout(function(){searchSpec(model,true);},400);
     }
   }catch(e){status.textContent='';msg('识别失败：'+e.message,false);}
@@ -2134,7 +2158,7 @@ let SPEC=null;
 
 function quickSearch(){
   const q=(document.getElementById('quickQuery').value||'').trim();
-  if(!q){msg('请输入公告型号或品牌，如 SQR6490CHEVT292',false);document.getElementById('quickQuery').focus();return;}
+  if(!q){msg('请输入公告型号，或只输中文品牌（如 别克牌）',false);document.getElementById('quickQuery').focus();return;}
   document.getElementById('annQuery').value=q;
   searchSpec(q);
 }
@@ -2149,36 +2173,48 @@ function useFormModel(){
 
 function specPhotoUrl(im){return withShare(im.thumb||im.url);}
 
+let SPEC_SEQ=0;
 async function searchSpec(modelOverride,auto){
   const box=document.getElementById('specResult');
   if(!box)return;
+  // 连点两次时，先发的请求可能后返回，会把新结果冲掉；用序号只认最后一次
+  SPEC_SEQ=(SPEC_SEQ||0)+1;
+  const SEQ=SPEC_SEQ;
   const q=(modelOverride||document.getElementById('annQuery').value||'').trim();
-  if(!q){msg('请输入公告型号，如 SQR6490CHEVT292',false);return;}
-  document.getElementById('annQuery').value=q;
+  const brandEl=document.getElementById('annBrand');
+  const brand=(brandEl&&brandEl.value||'').trim();
+  if(!q&&!brand){msg('请输入公告型号，或只填中文品牌（如 别克牌）',false);return;}
+  if(q)document.getElementById('annQuery').value=q;
+  if(brand&&brandEl){brandEl.value=brand;}
   const quick=document.getElementById('quickQuery');
   if(quick&&!quick.value)quick.value=q;
   box.style.display='block';
-  box.innerHTML='<div class="ann-empty">正在调阅公告出厂参数与照片…（首次约 3–6 秒）</div>';
+  box.innerHTML='<div class="ann-empty">正在调阅公告出厂参数与照片…（'+
+    (q?'首次约 3–8 秒':'正在列出「'+escapeHtml(brand)+'」的车型')+'）</div>';
   const btns=[document.getElementById('annSearchBtn'),document.getElementById('quickBtn')];
   btns.forEach(b=>{if(b)b.disabled=true;});
   try{
     const vinEl=document.querySelector('#vForm [name="vin"]');
     const vin=(vinEl&&vinEl.value||'').trim();
-    const r=await api('/api/announce/spec?model='+encodeURIComponent(q)+(vin?('&vin='+encodeURIComponent(vin)):''));
+    const r=await api('/api/announce/spec?model='+encodeURIComponent(q)+
+      (brand?('&brand='+encodeURIComponent(brand)):'')+(vin?('&vin='+encodeURIComponent(vin)):''));
+    if(SEQ!==SPEC_SEQ)return;   // 已有更新的查询，丢弃这次结果
+    if(r&&r.match&&r.match.type==='brand_list'){SPEC=r;renderBrandList(r);return;}
     SPEC=r;
     if(!r.ok){
       clearAnnFields(true);  // 换型号查不到时，不能把上一辆车的数据留在表单里
       // 公告查不到时，环保随车清单是进口车与老车最可靠的后备，先自动试一次
       if(vin.length===17){try{syncVeccFromForm();queryVecc(true);}catch(e){}}
+      const isMismatch=(r.match&&r.match.type==='brand_mismatch');
       box.innerHTML='<div class="ann-empty"><b>没有查到「'+escapeHtml(q)+'」的公告参数。</b><br>'+
         escapeHtml(r.reason||'公告库暂无该型号记录')+'<br>'+
-        '进口车、停产车与部分改装车本来就不在工信部公告目录内，可改用环保随车清单核对。'+
+        (isMismatch?'':'进口车、停产车与部分改装车本来就不在工信部公告目录内，可改用环保随车清单核对。')+
         '<div style="margin-top:9px;display:flex;gap:8px;flex-wrap:wrap;">'+
-        '<button type="button" class="btn sm" onclick="saveManualSpec()">补录参数到本站库</button>'+
+        (isMismatch?'':'<button type="button" class="btn sm" onclick="saveManualSpec()">补录参数到本站库</button>')+
         '<button type="button" class="btn sec sm" onclick="lookupAnnounce(decodeURIComponent(\''+encodeURIComponent(q)+'\'))">查能耗公告明细</button>'+
         '<a class="btn sec sm" href="'+escapeHtml(r.source_url||withShare('/announce?auto=1&embed=1&q='+encodeURIComponent(q)))+'" target="_blank" rel="noopener">到公告原页查询</a>'+
         '</div>'+nearHtml(r)+vinHtml(r)+
-        '<div class="hint" style="margin-top:7px;">补录一次，下次同型号自动带出；管理员还可在「公告库」批量导入。</div></div>';
+        (isMismatch?'':'<div class="hint" style="margin-top:7px;">补录一次，下次同型号自动带出；管理员还可在「公告库」批量导入。</div>')+'</div>';
       return;
     }
     renderSpec(r);
@@ -2191,6 +2227,7 @@ async function searchSpec(modelOverride,auto){
       document.getElementById('annCard').scrollIntoView({behavior:'smooth',block:'center'});
     }
   }catch(e){
+    if(SEQ!==SPEC_SEQ)return;
     box.innerHTML='<div class="ann-empty">公告查询失败：'+escapeHtml(e.message)+
       '<br>可稍后重试，或点「全屏查询」直接查公告原页。</div>';
   }finally{btns.forEach(b=>{if(b)b.disabled=false;});}
@@ -2208,6 +2245,46 @@ const SPEC_LABELS={brand_model:'品牌型号',vehicle_type:'车辆类型',rated_
 function specFillText(k,v){
   if(k==='manual_transmission')return v==='1'?'是':'否';
   return v;
+}
+
+
+function renderBrandList(r){
+  const box=document.getElementById('specResult');
+  const rows=(r.candidates||[]);
+  box.style.display='block';
+  if(!rows.length){
+    box.innerHTML='<div class="ann-empty"><b>「'+escapeHtml(r.brand||'')+'」没有查到车型。</b><br>'+
+      '品牌名要写全，带「牌」字，如 别克牌、解放牌、福田牌。</div>';
+    return;
+  }
+  const pg=r.page||1, tp=r.total_pages||1;
+  box.innerHTML='<div class="spec-head"><div><div class="t">'+escapeHtml(r.brand||'')+
+      ' · 车型清单</div><div class="m">第 '+pg+' / '+tp+' 页 · 本页 '+rows.length+' 个车型 · '+
+      '数据源：人人佰服机动车公告查询系统</div></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;">'+
+      (pg>1?'<button type="button" class="btn sec sm" onclick="brandPage('+(pg-1)+')">上一页</button>':'')+
+      (r.has_next?'<button type="button" class="btn sec sm" onclick="brandPage('+(pg+1)+')">下一页</button>':'')+
+      '</div></div>'+
+    '<div class="table-wrap"><table class="brand-table"><thead><tr><th>公告型号</th><th>车辆名称</th><th>批次</th><th>发布日期</th><th></th></tr></thead><tbody>'+
+    rows.map(function(c){
+      return '<tr><td><b>'+escapeHtml(c.model)+'</b></td><td>'+escapeHtml(c.name||'—')+
+        '</td><td>'+(c.batch||'—')+'</td><td>'+escapeHtml(c.publish_date||'—')+
+        '</td><td><button type="button" class="mini-fill" onclick="switchSpec(\''+
+        encodeURIComponent(c.model)+'\')">查这个</button></td></tr>';
+    }).join('')+'</tbody></table></div>'+
+    '<div class="hint" style="margin-top:8px;">点「查这个」即按该型号带出完整参数与公告照片。</div>';
+}
+
+async function brandPage(pg){
+  const el=document.getElementById('annBrand');
+  const brand=(el&&el.value||'').trim();
+  if(!brand)return;
+  const box=document.getElementById('specResult');
+  box.innerHTML='<div class="ann-empty">正在读取第 '+pg+' 页…</div>';
+  try{
+    const r=await api('/api/announce/brand?brand='+encodeURIComponent(brand)+'&page='+pg);
+    SPEC=r;renderBrandList(r);
+  }catch(e){box.innerHTML='<div class="ann-empty">读取失败：'+escapeHtml(e.message)+'</div>';}
 }
 
 function renderSpec(r){
@@ -2270,6 +2347,10 @@ function matchBadge(r){
     if(m.confidence==='variant')return '<span class="mb local">本站库 · 近似记录</span>';
     if(m.confidence==='manual')return '<span class="mb local">本站库 · 人工补录</span>';
     return '<span class="mb local">本站库</span>';
+  }
+  if(m.type==='brand'){
+    const pct=Math.round((m.score||0)*100);
+    return '<span class="mb warn">品牌内近似 '+escapeHtml(m.matched_model||'')+'（'+pct+'%）</span>';
   }
   if(m.type==='energy_only')return '<span class="mb warn">仅能耗备案</span>';
   return '';

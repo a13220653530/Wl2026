@@ -1,8 +1,13 @@
 """公告图册：调阅《道路机动车辆生产企业及产品公告》中的出厂设计照片。
 
-数据来源为公开的机动车公告查询站（司机宝宝 / jdcsww.com），其内容镜像工信部公告，
-包含公告型号、批次、主要技术参数以及左/右部、后部、选装照片。图片统一由本站代理，
-避免跨域、混合内容与防盗链问题。
+数据来源为「人人佰服机动车公告查询系统」网页版（www.jdcsww.com）。
+
+该系统对公众免费开放简版，无需注册、无验证码，凭「公告型号」或「中文品牌」即可查询，
+其内容镜像工信部《道路机动车辆生产企业及产品公告》，含公告型号、批次、主要技术参数
+以及左/右部、后部、选装照片。另有一个付费高级版「司机宝宝」，两版数据完全同步，
+本模块只用免费简版，不涉及任何付费接口。
+
+图片统一由本站代理，避免跨域、混合内容与防盗链问题。
 
 说明：
 - 只覆盖现行有效公告车型，停产多年的老型号可能查不到；
@@ -16,10 +21,13 @@ import os
 import re
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 BASE = "https://www.jdcsww.com"
+SOURCE_NAME = "人人佰服机动车公告查询系统"
+HOME_URL = BASE + "/qcgg"
 SEARCH_URL = BASE + "/qcggs"
 DETAIL_URL = BASE + "/qcggdetail"
 IMAGE_URL = BASE + "/GetGgImage"
@@ -38,6 +46,7 @@ MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 _cache: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 _lock = threading.Lock()
+_local = threading.local()
 
 _ZW = re.compile(r"[\u200b-\u200f\u2060\ufeff]")
 
@@ -83,19 +92,38 @@ def normalize_model(text: str) -> str:
     return raw
 
 
-def _get(url: str, params: Optional[Dict[str, Any]] = None) -> str:
+def _session():
+    """每线程一个 Session：复用 TCP 连接与 cookie，比每次新建连接稳。"""
     try:
         import requests
     except ImportError:
         raise GalleryUnavailable("服务器缺少 requests 组件")
-    try:
-        resp = requests.get(url, params=params, headers=HEADERS, timeout=TIMEOUT)
-    except Exception as exc:
-        raise GalleryUnavailable("公告图库连接失败：%s" % str(exc)[:100])
-    if resp.status_code != 200:
-        raise GalleryUnavailable("公告图库返回 %s" % resp.status_code)
-    resp.encoding = resp.apparent_encoding or "utf-8"
-    return resp.text
+    sess = getattr(_local, "sess", None)
+    if sess is None:
+        sess = requests.Session()
+        sess.headers.update(HEADERS)
+        _local.sess = sess
+    return sess
+
+
+def _get(url: str, params: Optional[Dict[str, Any]] = None,
+         retries: int = 2) -> str:
+    """GET 并返回 HTML。来源站偶发超时，自动重试一次再报错。"""
+    last = ""
+    for attempt in range(retries + 1):
+        try:
+            resp = _session().get(url, params=params, timeout=TIMEOUT)
+            if resp.status_code == 200:
+                resp.encoding = resp.apparent_encoding or "utf-8"
+                return resp.text
+            last = "返回 %s" % resp.status_code
+            if resp.status_code < 500:
+                break
+        except Exception as exc:
+            last = str(exc)[:100]
+        if attempt < retries:
+            time.sleep(0.6 * (attempt + 1))
+    raise GalleryUnavailable("公告查询系统连接失败：%s" % last)
 
 
 def _bh_of(href: str) -> str:
@@ -213,12 +241,135 @@ def search(model: str, fuzzy: bool = True) -> Dict[str, Any]:
         "matched": used,
         "count": len(items),
         "items": items[:20],
-        "source": "机动车公告网（工信部公告公开数据镜像）",
+        "source": SOURCE_NAME,
         "source_url": SEARCH_URL + "?ggxh=" + key_model,
     }
     _cache_put(cache_key, out)
     return out
 
+
+
+def search_brand(brand: str, page: int = 1, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """按「中文品牌」查询，返回该品牌在公告库中的车型列表。
+
+    brand 可写「解放牌」「解放」「一汽解放」，站点按全等匹配品牌名，写错会查空；
+    因此调用方应尽量传带「牌」字的完整品牌名。
+    """
+    key = _clean(brand)
+    if not key:
+        raise ValueError("请输入中文品牌，如 解放牌")
+    if not key.endswith("牌"):
+        key = key + "牌"
+    page = max(1, min(int(page or 1), 60))
+
+    cache_key = "brand|%s|%d" % (key, page)
+    hit = _cache_get(cache_key, SEARCH_TTL)
+    if hit:
+        out = dict(hit)
+        out["cached"] = True
+        return out
+
+    params: Dict[str, Any] = {"zwpp": key}
+    if page > 1:
+        params["page"] = page
+    if extra:
+        for k, v in extra.items():
+            if v not in (None, ""):
+                params[k] = v
+    html = _get(SEARCH_URL, params)
+    items = _parse_list(html)
+    total_page = 1
+    for m in re.finditer(r"[?&]page=(\d+)", html):
+        try:
+            total_page = max(total_page, int(m.group(1)))
+        except ValueError:
+            pass
+    out = {
+        "ok": True,
+        "query": key,
+        "page": page,
+        "total_pages": total_page,
+        "count": len(items),
+        "items": items,
+        "has_next": page < total_page,
+        "source": SOURCE_NAME,
+        "source_url": SEARCH_URL + "?zwpp=" + key,
+    }
+    _cache_put(cache_key, out)
+    return out
+
+
+def find_by_brand(brand: str, model: str, pages: int = 5,
+                  workers: int = 4) -> List[Dict[str, Any]]:
+    """在指定品牌的公告列表里，找与 model 最接近的车型。
+
+    用于型号写法有差异（行驶证 `BJ5329XLCY6GRL`、公告 `BJ5329XLCY6GRL-02`）
+    ——逐字符试变体猜不准，改用「品牌内模糊比对」更可靠。
+    只返回候选，是否采用由调用方决定，绝不自动当作精确命中。
+    """
+    key_brand = _clean(brand)
+    key_model = normalize_model(model)
+    if not key_brand or not key_model:
+        return []
+
+    def norm(x: str) -> str:
+        return re.sub(r"[^0-9A-Z]", "", (x or "").upper())
+
+    target = norm(key_model)
+    if not target:
+        return []
+
+    pages = max(1, min(int(pages or 1), 10))
+    found: Dict[str, Dict[str, Any]] = {}
+
+    def fetch(pg: int):
+        try:
+            return search_brand(key_brand, pg)
+        except Exception:
+            return None
+
+    with ThreadPoolExecutor(max_workers=max(1, min(workers, 5))) as pool:
+        results = list(pool.map(fetch, range(1, pages + 1)))
+
+    for res in results:
+        if not res:
+            continue
+        for it in res.get("items") or []:
+            m = it.get("model") or ""
+            if not m:
+                continue
+            cand = norm(m)
+            score = 0.0
+            if cand == target:
+                score = 1.0
+            else:
+                shared = 0
+                for a, b in zip(target, cand):
+                    if a != b:
+                        break
+                    shared += 1
+                if shared >= max(5, min(len(target), len(cand)) - 3):
+                    # 共同前缀几乎一样，只差末尾几位：同型号的不同配置/批次，最可信
+                    score = 0.80 + 0.15 * (shared / max(len(target), len(cand)))
+                elif cand.startswith(target) or target.startswith(cand):
+                    score = 0.74 + 0.10 * (shared / max(len(target), len(cand)))
+                else:
+                    import difflib
+                    ratio = difflib.SequenceMatcher(None, target, cand).ratio()
+                    if ratio >= 0.88:
+                        score = round(ratio * 0.85, 3)
+            if score <= 0:
+                continue
+            prev = found.get(m)
+            if prev is None or score > prev["_score"]:
+                item = dict(it)
+                item["_score"] = round(score, 3)
+                item["_exact"] = (cand == target)
+                item["_by"] = "brand"
+                found[m] = item
+
+    out = sorted(found.values(), key=lambda x: (-x["_score"], -int(x.get("batch") or 0)))
+    return out[:12]
 
 def _cells(row) -> List[str]:
     return [_clean(td.get_text(" ", strip=True)) for td in row.find_all(["td", "th"])]
@@ -338,14 +489,22 @@ def detail(bh: str) -> Dict[str, Any]:
         fields.append(["选装/其它说明", select_note])
 
     images = _image_items(soup)
+    flat = {k: v for k, v in fields}
+    batch_m = re.search(r"\d{1,4}", flat.get("公告批次", "") or "")
     out = {
         "ok": True,
         "bh": bh,
         "title": title,
+        "model": (flat.get("公告型号") or "").upper(),
+        "batch": batch_m.group(0) if batch_m else "",
+        "brand": flat.get("中文品牌", ""),
+        "vehicle_name": flat.get("车辆名称", ""),
+        "enterprise": flat.get("企业名称", ""),
+        "publish_date": flat.get("发布日期", ""),
         "fields": fields,
         "images": images,
         "image_count": len(images),
-        "source": "机动车公告网（工信部公告公开数据镜像）",
+        "source": SOURCE_NAME,
         "source_url": DETAIL_URL + "?bh=" + bh,
         "note": ("公告照片通常依次为左/右部、后部、选装照片，具体以公告原页为准；"
                  "照片用于核对实车外观与选装件，不能替代实车查验。"),

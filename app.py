@@ -35,7 +35,7 @@ db.init_db()
 feedback.init_tables()
 annlib.init_tables()
 
-APP_VERSION = "6.6"
+APP_VERSION = "6.7"
 app = FastAPI(title="车辆信息协作应用")
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
@@ -622,18 +622,35 @@ def api_announce_gallery_photo(pc: str = "", pic: str = "", thum: int = 1):
 
 
 @app.get("/api/announce/spec")
-def api_announce_spec(model: str = "", q: str = "", vin: str = "", refresh: int = 0,
+def api_announce_spec(model: str = "", q: str = "", vin: str = "", brand: str = "",
+                      refresh: int = 0,
                       authorization: Optional[str] = Header(None)):
-    """出厂参数聚合：本站库 → 公告图册（含变体）→ 能耗库 → VIN 兜底。
+    """出厂参数聚合：本站库 → 人人佰服公告库（精确/变体/品牌内比对）→ 能耗库 → VIN 兜底。
 
+    只填 brand 不填型号时，返回该品牌的车型清单供点选。
     前端「公告查询」栏只调这一个接口。refresh=1 跳过本地库强制联网重查。
     """
     auth(authorization)
     key = (q or model or "").strip()
-    if not key:
-        raise HTTPException(status_code=400, detail="请输入公告型号，如 SQR6490CHEVT292")
+    if not key and not (brand or "").strip():
+        raise HTTPException(status_code=400,
+                            detail="请输入公告型号（如 SQR6490CHEVT292）或中文品牌（如 别克牌）")
     try:
-        return spec.query(key, vin=vin, refresh=bool(refresh))
+        return spec.query(key, vin=vin, refresh=bool(refresh), brand=(brand or "").strip())
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/announce/brand")
+def api_announce_brand(brand: str = "", page: int = 1,
+                       authorization: Optional[str] = Header(None)):
+    """按中文品牌列车型：人人佰服公告库支持只凭品牌查询，无需验证码。"""
+    auth(authorization)
+    name = (brand or "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="请输入中文品牌，如 别克牌")
+    try:
+        return spec.query_brand(name, page=page)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 

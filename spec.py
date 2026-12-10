@@ -18,7 +18,8 @@ import difflib
 import re
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeout, as_completed
 from typing import Any, Dict, List, Optional, Tuple
 
 import annlib
@@ -32,7 +33,8 @@ _TTL = 1800
 
 # 单个远程源的最长等待（秒）；公告查询是用户主动等待，容忍度比后台任务高
 REMOTE_TIMEOUT = 14
-VARIANT_WORKERS = 3
+VARIANT_WORKERS = 5
+ENERGY_TIMEOUT = 4.5      # 能耗库限时，超时不影响主结果
 
 
 def _cache_get(key: str) -> Optional[Dict[str, Any]]:
@@ -171,8 +173,15 @@ def variants(model: str) -> List[str]:
     out: List[str] = []
     suffix = re.search(r"-(\d{1,2})$", m)
     if suffix:
+        base = m[: suffix.start()]
+        digits = suffix.group(1)
         # 带后缀：先试去掉后缀（对应「行驶证只写主型号」）
-        out.append(m[: suffix.start()])
+        out.append(base)
+        # 单个数字后缀多半是被截断的：-0 其实是 -01/-02/-07，
+        # 后缀不同=配置不同，所以宁可多试几个，命中后也要让用户核对。
+        if len(digits) == 1:
+            out.extend([base + "-0" + str(i) for i in range(1, 10)])
+            out.extend([base + "-" + str(i) for i in (10, 11, 12)])
     else:
         # 不带后缀：公告里常带 -01/-02，这是最常见的差异
         out.extend([m + "-01", m + "-02", m + "-1", m + "-2", m + "A1", m + "A"])
@@ -193,10 +202,27 @@ def variants(model: str) -> List[str]:
         if v and v not in seen and len(v) >= 5:
             seen.add(v)
             ordered.append(v)
-    return ordered[:8]
+    return ordered[:14]
 
 
-def _gallery_candidates(q: str) -> Tuple[List[Dict[str, Any]], str]:
+
+
+def _brand_of_name(name: str) -> str:
+    """从「欧曼牌冷藏车」里取出品牌「欧曼牌」。"""
+    m = re.match(r"^([\u4e00-\u9fa5]{1,10}牌)", str(name or ""))
+    return m.group(1) if m else ""
+
+def _same_brand(a: str, b: str) -> bool:
+    """品牌名归一后比较：「欧曼」与「欧曼牌」视为同一品牌。"""
+    def norm(x: str) -> str:
+        x = re.sub(r"[\s（）()]", "", str(x or ""))
+        return x[:-1] if x.endswith("牌") else x
+    na, nb = norm(a), norm(b)
+    if not na or not nb:
+        return True
+    return na == nb or na in nb or nb in na
+
+def _gallery_candidates(q: str, brand: str = "") -> Tuple[List[Dict[str, Any]], str]:
     """查公告图册：先精确，未命中再并行试变体。
 
     返回 (候选列表, 匹配方式)。候选按与输入型号的相似度排序，
@@ -218,10 +244,21 @@ def _gallery_candidates(q: str) -> Tuple[List[Dict[str, Any]], str]:
 
     vs = variants(q)
     found: List[Dict[str, Any]] = []
-    if vs:
-        with ThreadPoolExecutor(max_workers=VARIANT_WORKERS) as pool:
-            futs = {pool.submit(gallery.search, v, False): v for v in vs}
-            for fut in as_completed(futs, timeout=REMOTE_TIMEOUT + 4):
+
+    def try_batch(batch: List[str]) -> List[Dict[str, Any]]:
+        """并发试一批变体，命中即停，不再等其余请求跑完。
+
+        一次试十几个变体虽然全，但用户要等十几秒；公告后缀以 -01/-02 最常见，
+        所以先试最可能的三个，没中再试剩下的。
+        """
+        if not batch:
+            return []
+        got: List[Dict[str, Any]] = []
+        pool = ThreadPoolExecutor(max_workers=min(VARIANT_WORKERS, len(batch)))
+        futs = {pool.submit(gallery.search, v, False): v for v in batch}
+        deadline = time.time() + 6.0
+        try:
+            for fut in as_completed(futs, timeout=REMOTE_TIMEOUT + 3):
                 v = futs[fut]
                 try:
                     r = fut.result()
@@ -231,12 +268,65 @@ def _gallery_candidates(q: str) -> Tuple[List[Dict[str, Any]], str]:
                     it["_score"] = _score(q, it.get("model") or "")
                     it["_query"] = v
                     it["_exact"] = False
-                    found.append(it)
-    found.sort(key=lambda x: (-x.get("_score", 0), -int(x.get("batch") or 0)))
-    if found:
-        return found[:12], "variant"
+                    got.append(it)
+                # 不能「谁先返回用谁」——那样同一辆车两次查会得到不同后缀。
+                # 收集到时限为止，再统一按后缀与批次排序，保证结果稳定。
+                if got and time.time() > deadline:
+                    break
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        return got
 
-    # 3) 变体也没中：截短前缀召回同系列，只作候选，绝不自动回填
+    if vs:
+        # variants 已按命中概率排序：去后缀、-01…-09 在最前。
+        # 单位数字后缀无法预知真实是几（-0 可能是 -02 也可能是 -07），
+        # 所以把这一段整批并发试，避免分两轮各等一次。
+        found = try_batch(vs[:10])
+        if not found:
+            found = try_batch(vs[10:])
+
+    # 用户填了品牌，就只用该品牌的车型。型号对但品牌不对，说明输入有误，
+    # 这时宁可回答「查不到」也不能把别的品牌的车当答案。
+    if brand and found:
+        kept = [it for it in found
+                if _same_brand(brand, _brand_of_name(it.get("name") or ""))]
+        if not kept:
+            return [], "brand_mismatch"
+        found = kept
+
+    def _suffix_no(m: str) -> int:
+        mm = re.search(r"-(\d{1,2})$", m or "")
+        return int(mm.group(1)) if mm else 0
+
+    # 先按型号去重再截断：否则某一后缀的多个批次会占满名额，
+    # 把 -02/-06/-07 这些真正需要用户核对的版本挤掉。
+    best_by_model: Dict[str, Dict[str, Any]] = {}
+    for it in found:
+        m = it.get("model") or ""
+        if not m:
+            continue
+        prev = best_by_model.get(m)
+        if prev is None or int(it.get("batch") or 0) > int(prev.get("batch") or 0):
+            best_by_model[m] = it
+    uniq = list(best_by_model.values())
+    uniq.sort(key=lambda x: (-x.get("_score", 0), _suffix_no(x.get("model") or ""),
+                             -int(x.get("batch") or 0)))
+    if uniq:
+        return uniq[:12], "variant"
+
+    # 3) 品牌内模糊比对：型号写法有差异时比猜后缀可靠，但仍是「近似」不是精确
+    if brand:
+        try:
+            hits = gallery.find_by_brand(brand, q, pages=8, workers=4)
+        except Exception:
+            hits = []
+        if hits:
+            for it in hits:
+                it["_query"] = q
+                it["_by"] = "brand"
+            return hits, "brand"
+
+    # 4) 品牌也没有：截短前缀召回同系列，只作候选，绝不自动回填
     prefixes = []
     for cut in (len(q) - 2, 9, 8, 7, 6):
         if 6 <= cut < len(q):
@@ -496,30 +586,79 @@ def clear_cache() -> None:
         _CACHE.clear()
 
 
-def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
+
+def query_brand(brand: str, page: int = 1) -> Dict[str, Any]:
+    """只给中文品牌、不给型号：列出该品牌在公告库中的车型。
+
+    适合「行驶证型号看不清/记不全」时先定位车型，再点具体型号查参数。
+    """
+    try:
+        r = gallery.search_brand(brand, page=page)
+    except ValueError as exc:
+        return {"ok": False, "reason": str(exc), "model": "", "brand": brand,
+                "groups": [], "photos": [], "fill": {}, "candidates": []}
+    except Exception as exc:
+        return {"ok": False, "reason": "品牌查询失败：%s" % str(exc)[:120], "model": "",
+                "brand": brand, "groups": [], "photos": [], "fill": {}, "candidates": []}
+
+    items = r.get("items") or []
+    cands = [{
+        "model": it.get("model") or "",
+        "name": it.get("name") or "",
+        "batch": it.get("batch") or "",
+        "publish_date": it.get("publish_date") or "",
+        "score": 0,
+        "bh": it.get("bh") or "",
+        "exact": False,
+    } for it in items]
+    out = _result(
+        ok=False, model="", title="%s · 共 %d 个车型" % (r.get("query"), len(cands)),
+        groups=[], photos=[], fill={},
+        match={"type": "brand_list", "input": brand, "matched_model": "",
+               "score": 0, "confidence": ""},
+        candidates=cands, vehicle_name="", batch="", publish_date="",
+        source_url=r.get("source_url") or "",
+        notes=["这是「%s」在%s中的车型清单（第 %d/%d 页），点型号即可查该车完整参数与照片。"
+               % (r.get("query"), gallery.SOURCE_NAME, r.get("page", 1), r.get("total_pages", 1))],
+        vin_info=None,
+    )
+    out["brand"] = r.get("query")
+    out["page"] = r.get("page", 1)
+    out["total_pages"] = r.get("total_pages", 1)
+    out["has_next"] = r.get("has_next", False)
+    return out
+
+
+def query(model: str, vin: str = "", refresh: bool = False,
+          brand: str = "") -> Dict[str, Any]:
     raw = (model or "").strip()
     q = gallery.normalize_model(raw)
     if not q:
-        return {"ok": False, "reason": "请输入公告型号，如 SQR6490CHEVT292", "model": ""}
+        if (brand or "").strip():
+            return query_brand(brand, page=1)
+        return {"ok": False, "reason": "请输入公告型号（如 SQR6490CHEVT292）或中文品牌（如 别克牌）",
+                "model": ""}
 
-    cache_key = "q|" + q + "|" + (vin or "")[:8] + ("|r" if refresh else "")
+    cache_key = "q|" + q + "|" + (vin or "")[:8] + "|" + (brand or "") + ("|r" if refresh else "")
     if not refresh:
-        cached = _cache_get(q)
+        cached = _cache_get(cache_key)
         if cached:
             return cached
         # 1) 本站公告库：查过就不用再等网络
         rec = annlib.get(q)
-        if rec:
+        # 用户填了品牌就是在做限定，本地记录品牌不符时不能拿它当答案，
+        # 否则填错品牌也会返回参数，等于校验形同虚设。
+        if rec and (not brand or _same_brand(brand, rec.get("brand") or "")):
             out = _from_library(rec, q, raw)
-            _cache_put(q, out)
+            _cache_put(cache_key, out)
             return out
         alias = annlib.resolve_alias(q)
         if alias:
             rec = annlib.get(alias)
-            if rec:
+            if rec and (not brand or _same_brand(brand, rec.get("brand") or "")):
                 out = _from_library(rec, q, raw)
                 out["match"]["via_alias"] = alias
-                _cache_put(q, out)
+                _cache_put(cache_key, out)
                 return out
 
     # 2) 远程并行：公告图册（含变体）+ 能耗库
@@ -527,17 +666,24 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
 
     def run_gallery() -> None:
         try:
-            box["gal"], box["gal_mode"] = _gallery_candidates(q)
+            box["gal"], box["gal_mode"] = _gallery_candidates(q, brand)
         except Exception as exc:
             box["gal_err"] = str(exc)[:160]
             box["gal"], box["gal_mode"] = [], "none"
 
     def run_energy() -> None:
+        """能耗库补功率排量。货车挂车没有油耗备案，常常白等十几秒，
+        所以单独限时：到点就放弃，不影响公告参数与照片先出来。"""
+        pool = ThreadPoolExecutor(max_workers=1)
         try:
-            box["energy"] = _energy_candidates(q)
+            fut = pool.submit(_energy_candidates, q)
+            box["energy"] = fut.result(timeout=ENERGY_TIMEOUT) or []
         except Exception as exc:
-            box["energy_err"] = str(exc)[:160]
+            box["energy_err"] = ("能耗库超时，已跳过" if isinstance(exc, FuturesTimeout)
+                                 else str(exc)[:160])
             box["energy"] = []
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
 
     t1 = threading.Thread(target=run_gallery, daemon=True)
     t2 = threading.Thread(target=run_energy, daemon=True)
@@ -551,10 +697,51 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
     # 前缀召回的同系列车型只作候选，不自动采用——型号不同，参数可能差很多
     near_items = raw_gal if gal_mode == "near" else []
     gal_items: List[Dict[str, Any]] = [] if gal_mode == "near" else raw_gal
+
+    # 品牌内比对：只有「共同前缀几乎一致、仅末尾几位不同」才采用参数，
+    # 其余一律退为候选。型号差一位就是另一款车，不能凭品牌像就当真。
+    brand_note = ""
+    if gal_mode == "brand":
+        strong = [x for x in raw_gal if (x.get("_score") or 0) >= 0.92]
+        if strong:
+            top = max(x.get("_score") or 0 for x in strong)
+            tied = [x for x in strong if abs((x.get("_score") or 0) - top) < 0.005]
+            # 同一前缀的不同后缀（-01/-02/-07）代表不同配置，轴距货箱都可能不一样。
+            # 有多个并列时绝不替用户挑一个，全部列为候选让人按实车核对。
+            if len(tied) > 1:
+                gal_items = []
+                near_items = raw_gal
+                brand_note = ("该型号在公告库中有 %d 个版本（后缀不同，配置可能不同），"
+                              "请按行驶证或铭牌上的完整型号点选核对，未自动填入。" % len(tied))
+            else:
+                gal_items = tied
+                brand_note = ("按品牌「%s」比对该型号，唯一接近的是 %s（相似度 %.0f%%），"
+                              "参数取自该公告，请核对型号末位与配置是否一致。"
+                              % (brand, tied[0].get("model") or "", top * 100))
+        else:
+            gal_items = []
+            near_items = raw_gal
+            brand_note = "按品牌「%s」未找到足够接近的型号，以下结果仅供人工核对。" % brand
     energy_items: List[Dict[str, Any]] = box.get("energy") or []
     vin_info = vinfo.decode(vin, q) if vin else None
 
     # 3) 没有任何公告命中：给候选、VIN 兜底与补录入口，不编造参数
+    if gal_mode == "brand_mismatch":
+        out = _result(
+            ok=False, model=q, title="%s（不属于 %s）" % (q, brand),
+            groups=[], photos=[], fill={},
+            match={"type": "brand_mismatch", "input": raw, "matched_model": "",
+                   "score": 0, "confidence": ""},
+            candidates=[], vehicle_name="", batch="", publish_date="",
+            source_url="",
+            reason="公告库中「%s」属于其他品牌，与你填写的「%s」不一致。请核对品牌名，或清空品牌后按型号重查。" % (q, brand),
+            notes=["公告库中「%s」属于其他品牌，与你填写的「%s」不一致。" % (q, brand),
+                   "请核对品牌名，或清空品牌后按型号重查。"],
+            vin_info=vin_info,
+        )
+        _cache_put(cache_key, out)
+        return out
+
     if not gal_items and not energy_items:
         annlib.record_miss(q, by="")
         reason = box.get("gal_err") or box.get("energy_err") or "公告库与能耗库均无此型号"
@@ -571,7 +758,7 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
                   ["进口车、停产车与部分改装车本来就不在工信部公告目录内。",
                    "可点「补录参数」手工填一次，本站会记住，下次同型号自动带出。"],
         )
-        _cache_put(q, out)
+        _cache_put(cache_key, out)
         return out
 
     # 4) 取图册详情：优先用相似度最高的候选
@@ -590,7 +777,7 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
 
     model_code = _pick(d, "公告型号") or (best.get("model") if best else "") or q
     vehicle_name = _pick(d, "车辆名称") or e.get("usual_name", "")
-    brand = _pick(d, "中文品牌")
+    brand_name = _pick(d, "中文品牌")
     enterprise = _pick(d, "企业名称") or e.get("enterprise", "")
 
     groups = _groups_from(d, e, model_code, photos)
@@ -611,11 +798,12 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
         note_extra.append("公告中" + "、".join(multi) + "有多个配置值，已按第一个填入，请对照行驶证核对。")
 
     if best and not best.get("_exact"):
-        match_type = "variant"
+        match_type = "brand" if gal_mode == "brand" else "variant"
         score = best.get("_score", 0)
-        note_extra.append(
-            "你输入的型号没有直接命中，本条为最接近的公告型号 %s（相似度 %.0f%%），请核对实车。"
-            % (model_code, score * 100))
+        if gal_mode != "brand":
+            note_extra.append(
+                "你输入的型号没有直接命中，本条为最接近的公告型号 %s（相似度 %.0f%%），请核对实车。"
+                % (model_code, score * 100))
     elif not d and e:
         match_type = "energy_only"
         score = e.get("_score", 0)
@@ -623,9 +811,14 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
                           % e.get("vehicle_number", ""))
 
     candidates = []
-    for it in gal_items[:6]:
+    seen_cand = set()
+    for it in (gal_items or near_items):
+        cm = it.get("model") or ""
+        if not cm or cm in seen_cand:
+            continue   # 同一型号的多批次只留最新一条，免得候选里全是重复项
+        seen_cand.add(cm)
         candidates.append({
-            "model": it.get("model") or "",
+            "model": cm,
             "name": it.get("name") or "",
             "batch": it.get("batch") or "",
             "publish_date": it.get("publish_date") or "",
@@ -633,8 +826,10 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
             "bh": it.get("bh") or "",
             "exact": bool(it.get("_exact")),
         })
+        if len(candidates) >= 6:
+            break
 
-    title = detail.get("title") or ("%s%s" % (brand, model_code)) or model_code
+    title = detail.get("title") or ("%s%s" % (brand_name, model_code)) or model_code
     out = _result(
         ok=bool(groups),
         model=q, title=title, groups=groups, photos=photos, fill=fill,
@@ -643,8 +838,8 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
         candidates=candidates, vehicle_name=vehicle_name,
         batch=_pick(d, "公告批次"), publish_date=_pick(d, "发布日期"),
         source_url=detail.get("source_url") or (best.get("detail_url") if best else ""),
-        notes=[
-            "参数来自工信部公告公开数据（图册镜像）与工信部能耗查询，照片为公告申报图。",
+        notes=([brand_note] if brand_note else []) + [
+            "参数来自%s公示数据与工信部能耗查询，照片为公告申报图。" % gallery.SOURCE_NAME,
             "查询后自动填入品牌型号、车辆类型、功率、排量、外廓尺寸、轴距、整备质量等可核对项；"
             "只补空白字段，不覆盖行驶证识别与手填内容。",
         ] + note_extra,
@@ -658,7 +853,7 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
         try:
             payload = {
                 "model": model_code, "model_input": q,
-                "brand": brand, "vehicle_name": vehicle_name, "enterprise": enterprise,
+                "brand": brand_name, "vehicle_name": vehicle_name, "enterprise": enterprise,
                 "batch": out["batch"], "publish_date": out["publish_date"],
                 "title": title, "fields": detail.get("fields") or [],
                 "groups": groups,
@@ -671,7 +866,7 @@ def query(model: str, vin: str = "", refresh: bool = False) -> Dict[str, Any]:
         except Exception:
             pass
 
-    _cache_put(q, out)
+    _cache_put(cache_key, out)
     return out
 
 
